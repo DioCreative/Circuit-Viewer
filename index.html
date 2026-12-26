@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Logisim · CMOS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="./css/styles.css">
+
+    <!-- Import Map for Three.js ES Modules -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body class="bg-[#f8f9fa] text-[#111827] antialiased">
+
+    <!-- Classic Top CAD Toolbar -->
+    <header class="fixed top-0 left-0 right-0 h-[52px] z-30 bg-white border-b border-gray-300 px-3 flex items-center justify-between gap-2 overflow-x-auto">
+        <!-- Left: Title + File + Presets -->
+        <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-2 pr-2.5 border-r border-gray-300">
+                <svg class="w-4 h-4 text-gray-800 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/>
+                </svg>
+                <span class="text-sm font-semibold tracking-tight text-gray-900 whitespace-nowrap">Logisim · CMOS</span>
+            </div>
+
+            <!-- File Upload -->
+            <label for="file-input" class="cad-btn cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium whitespace-nowrap">
+                <svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                <span>Carregar .circ</span>
+                <input id="file-input" type="file" accept=".circ,.xml" class="hidden">
+            </label>
+
+            <!-- Preset Selector -->
+            <select id="preset-select" class="cad-btn rounded px-2 py-1.5 text-xs font-medium focus:outline-none focus:border-gray-500 cursor-pointer">
+                <option value="dlatch">Exemplo: Latch D</option>
+                <option value="halfadder">Exemplo: Meio Somador</option>
+                <option value="nandnor">Exemplo: Portas NAND + NOR</option>
+                <option value="fulladder">Sub-circuitos: Somador Completo (2× Meio Somador)</option>
+                <option value="reg2bit">Sub-circuitos: Registo 2-Bits (2× Latch D)</option>
+            </select>
+
+            <!-- Sub-circuit Selector -->
+            <div id="circuit-select-wrapper" class="hidden items-center gap-1.5 pl-2 border-l border-gray-300">
+                <span class="text-xs text-gray-500">Circuito:</span>
+                <select id="circuit-select" class="cad-btn rounded px-2 py-1.5 text-xs font-medium focus:outline-none cursor-pointer"></select>
+            </div>
+        </div>
+
+        <!-- Center: View Mode + Interactive Mode Toggle -->
+        <div class="flex items-center gap-2 shrink-0">
+            <div class="inline-flex rounded border border-gray-300 bg-gray-100 p-0.5">
+                <button id="btn-view-simple" class="px-2.5 py-1 rounded-sm text-xs font-medium bg-white text-gray-900 shadow-sm">
+                    Vista Simples
+                </button>
+                <button id="btn-view-detailed" class="px-2.5 py-1 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900">
+                    Vista Detalhada (CMOS)
+                </button>
+                <button id="btn-view-complete" class="px-2.5 py-1 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900 inline-flex items-center gap-1.5" title="Expande todos os sub-circuitos e organiza automaticamente sem sobreposições">
+                    <span>Vista Completa</span>
+                    <span id="subcircuit-badge" class="hidden px-1 py-0.2 rounded bg-gray-800 text-white text-[9px] font-mono-code">SUB</span>
+                </button>
+            </div>
+
+            <!-- Contextual toggle for Vista Completa interior -->
+            <div id="complete-submode-wrapper" class="hidden items-center rounded border border-gray-300 bg-gray-100 p-0.5">
+                <button id="btn-complete-cmos" class="px-2 py-1 rounded-sm text-[11px] font-medium bg-white text-gray-900 shadow-sm">Com Transístores</button>
+                <button id="btn-complete-gates" class="px-2 py-1 rounded-sm text-[11px] font-medium text-gray-600 hover:text-gray-900">Portas Lógicas</button>
+            </div>
+
+            <button id="btn-interactive" class="cad-btn px-3 py-1.5 rounded text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap" title="Ativar simulação lógica para clicar nas entradas e ver os caminhos de energia">
+                <span id="interactive-dot" class="w-2.5 h-2.5 rounded-full border border-gray-500 bg-white inline-block"></span>
+                <span id="interactive-label">Modo Interativo: Desligado</span>
+            </button>
+
+            <!-- Slow-Motion / Propagation Delay Controls (visible when Interactive Mode is ON) -->
+            <div id="slowmo-controls" class="hidden items-center gap-1 pl-2 border-l border-gray-300">
+                <button id="btn-slowmo" class="cad-btn px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" title="Ativar propagação passo-a-passo porta a porta para observar atrasos, glitches e estabilização">
+                    <span id="slowmo-dot" class="w-2 h-2 rounded-full border border-gray-500 bg-white inline-block"></span>
+                    <span>Câmara Lenta</span>
+                </button>
+                <select id="slowmo-speed" class="hidden cad-btn rounded px-1.5 py-1.5 text-[11px] font-mono-code font-medium focus:outline-none cursor-pointer" title="Velocidade da onda de propagação">
+                    <option value="350">0.50×</option>
+                    <option value="700" selected>0.25×</option>
+                    <option value="1400">0.10×</option>
+                    <option value="0">Manual</option>
+                </select>
+                <button id="btn-slowmo-step" class="hidden cad-btn px-2 py-1.5 rounded text-[11px] font-mono-code font-semibold whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed" disabled title="Avançar 1 ciclo de propagação (1Δ)">
+                    +1 Passo
+                </button>
+            </div>
+        </div>
+
+        <!-- Right: Camera Controls + Physics Guide + Sidebar Toggle -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <div class="hidden xl:inline-flex items-center rounded border border-gray-300 overflow-hidden">
+                <button id="btn-cam-2d" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 text-xs font-medium text-gray-700 border-r border-gray-300" title="Vista 2D de Topo">2D</button>
+                <button id="btn-cam-3d" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 text-xs font-medium text-gray-700 border-r border-gray-300" title="Vista 3D Perspetiva">3D</button>
+                <button id="btn-cam-center" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 text-xs font-medium text-gray-700" title="Centrar circuito">Centrar</button>
+            </div>
+
+            <button id="btn-open-physics" class="cad-btn px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" title="Abrir guia educativo de física dos semicondutores e portas lógicas">
+                <svg class="w-3.5 h-3.5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                </svg>
+                <span>Física e Componentes</span>
+            </button>
+
+            <button id="btn-open-export" class="cad-btn px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" title="Exportar vista atual em alta resolução (PNG / SVG) para relatórios">
+                <svg class="w-3.5 h-3.5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                <span>Exportar</span>
+            </button>
+
+            <button id="btn-toggle-sidebar" class="cad-btn-active px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+                <span>Painel</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 3D Viewport Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Subtle Interactive Hint Banner -->
+    <div id="interactive-hint" class="fixed top-[64px] left-4 z-20 hidden bg-white/95 border border-gray-300 rounded px-3 py-1.5 text-xs text-gray-700 shadow-sm pointer-events-none flex items-center gap-2.5">
+        <span>Clique nos botões de entrada (<span class="font-mono-code font-semibold text-gray-900">0</span>/<span class="font-mono-code font-semibold text-red-600">1</span>) para alternar o sinal. Clique em qualquer transístor ou porta para inspecionar.</span>
+        <span id="wave-status-pill" class="hidden font-mono-code text-[11px] font-semibold px-2 py-0.5 rounded bg-red-50 border border-red-300 text-red-700 whitespace-nowrap"></span>
+    </div>
+
+    <!-- Drag & Drop Overlay -->
+    <div id="drop-overlay" class="fixed inset-4 top-[64px] z-50 rounded-lg drop-overlay hidden flex-col items-center justify-center pointer-events-none">
+        <div class="bg-white px-8 py-6 rounded-lg border border-gray-300 shadow-lg text-center">
+            <p class="text-base font-semibold text-gray-900">Largue o ficheiro <span class="font-mono-code">.circ</span> aqui</p>
+            <p class="text-xs text-gray-500 mt-1">O circuito Logisim será carregado automaticamente</p>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 left-4 z-50 hidden bg-white border border-gray-300 border-l-4 border-l-gray-800 px-3.5 py-2 rounded shadow-md text-xs font-medium text-gray-800 max-w-sm"></div>
+
+    <!-- Bottom Collapsible Timing Diagram / Digital Oscilloscope (visible only in Interactive Mode) -->
+    <section id="timing-dock" class="hidden fixed bottom-0 left-0 right-80 z-20 bg-white border-t border-gray-300 flex flex-col" style="height: 156px;">
+        <div class="h-8 px-3 bg-gray-50 border-b border-gray-200 flex items-center justify-between shrink-0">
+            <div class="flex items-center gap-2">
+                <svg class="w-3.5 h-3.5 text-gray-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 17h3l2-10h4l2 10h4l2-10h1"/>
+                </svg>
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-700">Cronograma · Osciloscópio Digital</span>
+                <span id="timing-step-badge" class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-white border border-gray-200 text-gray-600">t = 0</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button id="btn-timing-clear" class="cad-btn px-2 py-0.5 rounded text-[11px] font-medium" title="Limpar histórico de ondas">Limpar</button>
+                <button id="btn-timing-toggle" class="cad-btn px-2 py-0.5 rounded text-[11px] font-medium" title="Minimizar ou expandir cronograma">Minimizar</button>
+            </div>
+        </div>
+        <div id="timing-canvas-wrap" class="flex-1 relative w-full overflow-hidden bg-white">
+            <canvas id="timing-canvas" class="w-full h-full block"></canvas>
+        </div>
+    </section>
+
+    <!-- Right Collapsible Sidebar with 2 Tabs: Sistema & Inspetor/Física -->
+    <aside id="details-sidebar" class="fixed top-[52px] right-0 bottom-0 w-80 bg-white border-l border-gray-300 z-20 flex flex-col overflow-hidden transition-transform duration-200">
+        <!-- Sidebar Tabs -->
+        <div class="flex border-b border-gray-200 bg-gray-50">
+            <button id="tab-btn-system" class="flex-1 py-2.5 text-xs font-semibold text-gray-900 border-b-2 border-gray-900 bg-white">
+                Sistema
+            </button>
+            <button id="tab-btn-inspector" class="flex-1 py-2.5 text-xs font-medium text-gray-500 hover:text-gray-800 border-b-2 border-transparent">
+                Inspetor &amp; Física
+            </button>
+            <button id="btn-close-sidebar" class="px-2.5 text-gray-400 hover:text-gray-700" title="Fechar painel">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- TAB 1: Sistema -->
+        <div id="tab-panel-system" class="flex-1 overflow-y-auto p-4 space-y-5">
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Circuito Ativo</div>
+                <div id="details-circuit-name" class="text-xs font-semibold text-gray-900 mt-0.5 truncate">Latch D (Logisim)</div>
+            </div>
+
+            <!-- Transistor KPIs -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="border border-gray-200 rounded p-2.5 bg-gray-50/70">
+                    <div class="text-[10px] uppercase tracking-wide text-gray-500 font-medium">Total</div>
+                    <div id="stat-total-transistors" class="font-mono-code text-xl font-bold text-gray-900 mt-0.5">0</div>
+                    <div class="text-[10px] text-gray-400">Transístores</div>
+                </div>
+                <div class="border border-gray-200 rounded p-2.5 bg-white">
+                    <div class="text-[10px] uppercase tracking-wide text-gray-500 font-medium">Tipo-P</div>
+                    <div id="stat-pmos" class="font-mono-code text-xl font-bold text-gray-900 mt-0.5">0</div>
+                    <div class="text-[10px] text-gray-400">PMOS</div>
+                </div>
+                <div class="border border-gray-200 rounded p-2.5 bg-white">
+                    <div class="text-[10px] uppercase tracking-wide text-gray-500 font-medium">Tipo-N</div>
+                    <div id="stat-nmos" class="font-mono-code text-xl font-bold text-gray-900 mt-0.5">0</div>
+                    <div class="text-[10px] text-gray-400">NMOS</div>
+                </div>
+            </div>
+
+            <!-- PMOS / NMOS Bar -->
+            <div>
+                <div class="flex items-center justify-between text-[11px] text-gray-600 mb-1">
+                    <span>Proporção PMOS / NMOS</span>
+                    <span id="stat-ratio-label" class="font-mono-code text-gray-800">50% / 50%</span>
+                </div>
+                <div class="w-full h-2 rounded-sm bg-gray-200 overflow-hidden flex border border-gray-300">
+                    <div id="bar-pmos" class="h-full bg-gray-800" style="width: 50%"></div>
+                    <div id="bar-nmos" class="h-full bg-gray-400" style="width: 50%"></div>
+                </div>
+            </div>
+
+            <!-- Circuit Element Counts -->
+            <div class="grid grid-cols-3 gap-2 text-center border-t border-b border-gray-200 py-3">
+                <div>
+                    <div class="text-[10px] text-gray-500">Portas</div>
+                    <div id="stat-gates" class="font-mono-code text-sm font-bold text-gray-900">0</div>
+                </div>
+                <div class="border-l border-r border-gray-200">
+                    <div class="text-[10px] text-gray-500">Ent. / Saí.</div>
+                    <div id="stat-pins" class="font-mono-code text-sm font-bold text-gray-900">0 / 0</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-gray-500">Fios</div>
+                    <div id="stat-wires" class="font-mono-code text-sm font-bold text-gray-900">0</div>
+                </div>
+            </div>
+
+            <!-- Gate Breakdown Table -->
+            <div>
+                <h3 class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2">Detalhe por Porta Lógica</h3>
+                <div class="border border-gray-200 rounded overflow-hidden">
+                    <table class="w-full text-left text-[11px]">
+                        <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
+                            <tr>
+                                <th class="px-2.5 py-1.5 font-semibold">Elemento</th>
+                                <th class="px-1.5 py-1.5 font-semibold text-center">Qtd</th>
+                                <th class="px-1.5 py-1.5 font-semibold text-center">P/N</th>
+                                <th class="px-2.5 py-1.5 font-semibold text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="details-table-body" class="divide-y divide-gray-200 bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Automatic Truth Table -->
+            <div id="truth-table-section" class="pt-1 border-t border-gray-200">
+                <div class="flex items-center justify-between mb-1.5">
+                    <h3 class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Tabela de Verdade</h3>
+                    <span id="truth-table-badge" class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-600">Combinacional</span>
+                </div>
+                <p id="truth-table-note" class="text-[10px] text-gray-500 mb-2 leading-snug">
+                    Clique numa linha para aplicar essas entradas ao circuito.
+                </p>
+                <div id="truth-table-container" class="border border-gray-200 rounded overflow-x-auto max-h-56 overflow-y-auto">
+                    <table class="w-full text-center text-[11px] font-mono-code">
+                        <thead id="truth-table-head" class="bg-gray-50 text-gray-700 border-b border-gray-200 sticky top-0"></thead>
+                        <tbody id="truth-table-body" class="divide-y divide-gray-200 bg-white"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Inspetor & Física -->
+        <div id="tab-panel-inspector" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+            <div id="inspector-empty" class="text-center py-8 px-3 border border-dashed border-gray-300 rounded bg-gray-50/70">
+                <p class="text-xs font-medium text-gray-700">Nenhum elemento selecionado</p>
+                <p class="text-[11px] text-gray-500 mt-1.5 leading-relaxed">
+                    Clique numa <strong>porta lógica</strong>, num <strong>transístor PMOS/NMOS</strong> (na Vista Detalhada), num <strong>pino</strong> ou num <strong>fio</strong> para ver o seu estado e a física associada.
+                </p>
+            </div>
+
+            <div id="inspector-content" class="hidden space-y-3.5">
+                <div class="border border-gray-200 rounded p-3 bg-gray-50">
+                    <div id="insp-category" class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Transístor MOSFET</div>
+                    <h4 id="insp-title" class="text-sm font-bold text-gray-900 mt-0.5">PMOS (Canal P)</h4>
+                    <div id="insp-live-state" class="mt-2 font-mono-code text-[11px] bg-white border border-gray-200 rounded px-2.5 py-1.5 text-gray-800"></div>
+                </div>
+
+                <div id="insp-metrics" class="grid grid-cols-3 gap-1.5 text-center"></div>
+
+                <div class="border border-gray-200 rounded p-3 bg-white space-y-2">
+                    <div class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Saber Mais: Física e Funcionamento</div>
+                    <p id="insp-physics-text" class="text-xs text-gray-700 leading-relaxed"></p>
+                </div>
+
+                <button id="btn-insp-open-guide" class="w-full cad-btn-active py-2 px-3 rounded text-xs font-medium flex items-center justify-center gap-1.5">
+                    <span>Abrir Guia Completo de Física</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Minimal Legend Footer -->
+        <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 text-[11px] space-y-1.5">
+            <div class="font-semibold text-gray-700 uppercase tracking-wider text-[10px]">Legenda (Modo Interativo)</div>
+            <div class="flex items-center gap-2 text-gray-700">
+                <span class="w-5 h-0.5 bg-[#dc2626] inline-block"></span>
+                <span>Com energia (<span class="font-mono-code font-semibold text-[#dc2626]">1</span> / +3.3V)</span>
+            </div>
+            <div class="flex items-center gap-2 text-gray-700">
+                <span class="w-5 h-0.5 bg-[#1f2937] inline-block"></span>
+                <span>Sem energia (<span class="font-mono-code font-semibold text-gray-900">0</span> / 0V / GND)</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Physics & Components Encyclopedia Modal -->
+    <div id="physics-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-white border border-gray-300 rounded-lg shadow-xl w-full max-w-4xl max-h-[86vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-3.5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-900">Física e Componentes — Guia Técnico CMOS</h2>
+                    <p class="text-[11px] text-gray-500">Dos semicondutores de silício às portas lógicas e memória digital</p>
+                </div>
+                <button id="btn-close-physics" class="p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-200" title="Fechar guia">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body: Left Nav + Right Content -->
+            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <nav id="physics-nav" class="w-full md:w-56 border-b md:border-b-0 md:border-r border-gray-200 bg-gray-50/70 p-2.5 flex md:flex-col gap-1 overflow-x-auto shrink-0">
+                    <button data-topic="nmos" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-semibold bg-gray-900 text-white whitespace-nowrap">1. Transístor NMOS</button>
+                    <button data-topic="pmos" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">2. Transístor PMOS</button>
+                    <button data-topic="cmos" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">3. Tecnologia CMOS</button>
+                    <button data-topic="gates" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">4. Portas Lógicas</button>
+                    <button data-topic="memory" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">5. Tensão e Latch D</button>
+                    <button data-topic="hierarchy" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">6. Sub-circuitos</button>
+                </nav>
+                <div id="physics-content" class="flex-1 overflow-y-auto p-5 text-xs text-gray-700 leading-relaxed space-y-4 select-text"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Report Export Modal (PNG / SVG) -->
+    <div id="export-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-white border border-gray-300 rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-5 py-3.5 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-bold text-gray-900">Exportar Esquema para Relatório</h2>
+                    <p id="export-view-subtitle" class="text-[11px] text-gray-500">Pré-visualização em alta resolução da vista atual</p>
+                </div>
+                <button id="btn-close-export" class="p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-200" title="Fechar janela de exportação">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <!-- Live Preview Container -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-gray-500">Pré-visualização</span>
+                        <span id="export-dims-badge" class="font-mono-code text-[10px] text-gray-500">2× Alta Resolução</span>
+                    </div>
+                    <div id="export-preview-frame" class="w-full h-64 sm:h-72 border border-gray-300 rounded overflow-hidden flex items-center justify-center checkerboard-bg relative">
+                        <img id="export-preview-img" alt="Pré-visualização do esquema" class="max-w-full max-h-full object-contain">
+                    </div>
+                </div>
+
+                <!-- Export Configuration Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <!-- File Name -->
+                    <div class="sm:col-span-2">
+                        <label for="export-filename" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 mb-1">Nome do Ficheiro</label>
+                        <div class="flex items-center">
+                            <input id="export-filename" type="text" value="esquema_logisim" placeholder="ex: latch_d_cmos"
+                                class="flex-1 px-3 py-1.5 text-xs font-mono-code text-gray-900 bg-white border border-gray-300 rounded-l focus:outline-none focus:border-gray-600 select-text">
+                            <span id="export-ext-badge" class="px-2.5 py-1.5 text-xs font-mono-code font-semibold text-gray-600 bg-gray-100 border border-l-0 border-gray-300 rounded-r">.png</span>
+                        </div>
+                    </div>
+
+                    <!-- Format Toggle -->
+                    <div>
+                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 mb-1.5">Formato</span>
+                        <div class="grid grid-cols-2 rounded border border-gray-300 bg-gray-100 p-0.5">
+                            <button id="btn-exp-fmt-png" class="py-1.5 rounded-sm text-xs font-semibold bg-white text-gray-900 shadow-sm">PNG</button>
+                            <button id="btn-exp-fmt-svg" class="py-1.5 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900">SVG</button>
+                        </div>
+                    </div>
+
+                    <!-- Background Mode Toggle -->
+                    <div>
+                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 mb-1.5">Fundo</span>
+                        <div class="grid grid-cols-2 rounded border border-gray-300 bg-gray-100 p-0.5">
+                            <button id="btn-exp-bg-solid" class="py-1.5 rounded-sm text-xs font-semibold bg-white text-gray-900 shadow-sm">Com Fundo</button>
+                            <button id="btn-exp-bg-transparent" class="py-1.5 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900">Sem Fundo</button>
+                        </div>
+                    </div>
+
+                    <!-- Color Theme (White vs Black background + auto color adaptation) -->
+                    <div>
+                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 mb-1.5">Esquema de Cores</span>
+                        <div class="grid grid-cols-2 rounded border border-gray-300 bg-gray-100 p-0.5">
+                            <button id="btn-exp-theme-white" class="py-1.5 rounded-sm text-xs font-semibold bg-white text-gray-900 shadow-sm inline-flex items-center justify-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-white border border-gray-400 inline-block"></span>
+                                <span>Fundo Branco</span>
+                            </button>
+                            <button id="btn-exp-theme-black" class="py-1.5 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900 inline-flex items-center justify-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-gray-900 border border-gray-600 inline-block"></span>
+                                <span>Fundo Preto</span>
+                            </button>
+                        </div>
+                        <p id="export-theme-hint" class="text-[10px] text-gray-500 mt-1">Linhas escuras ideais para documentos em fundo claro.</p>
+                    </div>
+
+                    <!-- Resolution & Grid Options -->
+                    <div class="flex flex-col justify-between">
+                        <div>
+                            <span class="block text-[11px] font-semibold uppercase tracking-wider text-gray-600 mb-1.5">Qualidade &amp; Grelha</span>
+                            <div class="flex items-center gap-3">
+                                <select id="export-scale-select" class="cad-btn rounded px-2 py-1.5 text-xs font-mono-code font-medium focus:outline-none cursor-pointer">
+                                    <option value="2" selected>2× (Alta Definição)</option>
+                                    <option value="3">3× (Ultra HD / Impressão)</option>
+                                    <option value="1">1× (Normal)</option>
+                                </select>
+                                <label class="inline-flex items-center gap-1.5 text-xs text-gray-700 cursor-pointer">
+                                    <input id="export-grid-check" type="checkbox" class="rounded border-gray-300 text-gray-900 focus:ring-0 cursor-pointer">
+                                    <span>Mostrar grelha</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer with Export Action Button -->
+            <div class="px-5 py-3.5 border-t border-gray-200 bg-gray-50 flex items-center justify-between gap-3">
+                <button id="btn-export-cancel" class="cad-btn px-3.5 py-2 rounded text-xs font-medium">Cancelar</button>
+                <button id="btn-export-confirm" class="cad-btn-active px-5 py-2 rounded text-xs font-semibold inline-flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                    <span id="btn-export-confirm-label">Exportar PNG</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Application Script -->
+    <!-- Main Application Module -->
+    <script type="module" src="./js/main.js"></script>
+</body>
+</html>

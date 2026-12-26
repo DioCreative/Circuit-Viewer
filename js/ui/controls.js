@@ -1,0 +1,272 @@
+import { state } from '../state.js';
+import { PRESETS } from '../data/presets.js';
+import { parseLogisimXML } from '../core/parser.js';
+import { CircuitSimulator } from '../core/simulator.js';
+import { renderActiveCircuit } from '../render/renderer.js';
+import { fitCameraToCircuit } from '../render/scene.js';
+import { setSidebarTab, openPhysicsModal, selectPhysicsTopic } from './inspector.js';
+import { renderTruthTable } from './truthTable.js';
+import { recordTimingSample, updateTimingDockLayout } from './timingDiagram.js';
+import { stopSlowMoPropagation, advanceSlowMoStep, toggleSlowMo } from './slowMo.js';
+import { exportState, updateExportModalUI, openExportModal, executeExport } from './exportModal.js';
+
+export function showToast(msg) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+}
+
+export function loadXMLString(xmlText, sourceName = '') {
+    try {
+        stopSlowMoPropagation(false);
+        const circuits = parseLogisimXML(xmlText);
+        state.loadedCircuits = circuits;
+        state.activeCircuitIndex = 0;
+        state.selectedItem = null;
+
+        const wrapper = document.getElementById('circuit-select-wrapper');
+        const select = document.getElementById('circuit-select');
+        select.innerHTML = '';
+        circuits.forEach((c, idx) => {
+            const opt = document.createElement('option');
+            opt.value = idx;
+            opt.textContent = c.name;
+            select.appendChild(opt);
+        });
+        if (circuits.length > 1) {
+            wrapper.classList.remove('hidden');
+            wrapper.classList.add('flex');
+        } else {
+            wrapper.classList.add('hidden');
+            wrapper.classList.remove('flex');
+        }
+
+        state.simulator = new CircuitSimulator(state.loadedCircuits[state.activeCircuitIndex]);
+        renderActiveCircuit(true);
+        recordTimingSample(true);
+        renderTruthTable();
+        if (sourceName) showToast(`Ficheiro "${sourceName}" carregado.`);
+    } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Erro ao ler o ficheiro .circ.');
+    }
+}
+
+export function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const text = e.target.result || '';
+        // If UTF-8 decoding produced replacement characters (common on Windows Latin-1 .circ files), retry with ISO-8859-1
+        if (text.includes('\uFFFD')) {
+            const fallbackReader = new FileReader();
+            fallbackReader.onload = (ev) => loadXMLString(ev.target.result || '', file.name);
+            fallbackReader.readAsText(file, 'ISO-8859-1');
+        } else {
+            loadXMLString(text, file.name);
+        }
+    };
+    reader.readAsText(file, 'UTF-8');
+}
+
+export function setViewMode(mode) {
+    state.currentViewMode = mode;
+    const activeCls = 'px-2.5 py-1 rounded-sm text-xs font-medium bg-white text-gray-900 shadow-sm';
+    const idleCls = 'px-2.5 py-1 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900';
+
+    document.getElementById('btn-view-simple').className = mode === 'simple' ? activeCls : idleCls;
+    document.getElementById('btn-view-detailed').className = mode === 'detailed' ? activeCls : idleCls;
+    document.getElementById('btn-view-complete').className = (mode === 'complete' ? activeCls : idleCls) + ' inline-flex items-center gap-1.5';
+
+    const subModeWrap = document.getElementById('complete-submode-wrapper');
+    if (mode === 'complete') {
+        subModeWrap.classList.remove('hidden');
+        subModeWrap.classList.add('inline-flex');
+    } else {
+        subModeWrap.classList.add('hidden');
+        subModeWrap.classList.remove('inline-flex');
+    }
+
+    renderActiveCircuit(mode === 'complete');
+}
+
+export function setCompleteSubMode(subMode) {
+    state.completeSubMode = subMode;
+    const activeCls = 'px-2 py-1 rounded-sm text-[11px] font-medium bg-white text-gray-900 shadow-sm';
+    const idleCls = 'px-2 py-1 rounded-sm text-[11px] font-medium text-gray-600 hover:text-gray-900';
+    document.getElementById('btn-complete-cmos').className = subMode === 'cmos' ? activeCls : idleCls;
+    document.getElementById('btn-complete-gates').className = subMode === 'gates' ? activeCls : idleCls;
+    if (state.currentViewMode === 'complete') renderActiveCircuit(true);
+}
+
+export function toggleInteractiveMode() {
+    state.isInteractive = !state.isInteractive;
+    const btn = document.getElementById('btn-interactive');
+    const dot = document.getElementById('interactive-dot');
+    const lbl = document.getElementById('interactive-label');
+    const hint = document.getElementById('interactive-hint');
+    const slowMoControls = document.getElementById('slowmo-controls');
+
+    if (state.isInteractive) {
+        btn.className = 'interactive-on px-3 py-1.5 rounded text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-[#dc2626] inline-block';
+        lbl.textContent = 'Modo Interativo: Ligado';
+        hint.classList.remove('hidden');
+        slowMoControls.classList.remove('hidden');
+        slowMoControls.classList.add('inline-flex');
+    } else {
+        btn.className = 'cad-btn px-3 py-1.5 rounded text-xs font-semibold inline-flex items-center gap-2 whitespace-nowrap';
+        dot.className = 'w-2.5 h-2.5 rounded-full border border-gray-500 bg-white inline-block';
+        lbl.textContent = 'Modo Interativo: Desligado';
+        hint.classList.add('hidden');
+        slowMoControls.classList.add('hidden');
+        slowMoControls.classList.remove('inline-flex');
+        if (state.isSlowMo) toggleSlowMo();
+    }
+    updateTimingDockLayout();
+    renderActiveCircuit(false);
+}
+
+export function bindUI() {
+    document.getElementById('file-input').addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        e.target.value = '';
+    });
+
+    const dropOverlay = document.getElementById('drop-overlay');
+    window.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.remove('hidden');
+        dropOverlay.classList.add('flex');
+    });
+    window.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget === null) {
+            dropOverlay.classList.add('hidden');
+            dropOverlay.classList.remove('flex');
+        }
+    });
+    window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('hidden');
+        dropOverlay.classList.remove('flex');
+        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById('preset-select').addEventListener('change', (e) => {
+        if (PRESETS[e.target.value]) loadXMLString(PRESETS[e.target.value]);
+    });
+
+    document.getElementById('circuit-select').addEventListener('change', (e) => {
+        stopSlowMoPropagation(false);
+        state.activeCircuitIndex = parseInt(e.target.value, 10) || 0;
+        state.simulator = new CircuitSimulator(state.loadedCircuits[state.activeCircuitIndex]);
+        renderActiveCircuit(true);
+        recordTimingSample(true);
+        renderTruthTable();
+    });
+
+    document.getElementById('btn-slowmo').addEventListener('click', toggleSlowMo);
+    document.getElementById('slowmo-speed').addEventListener('change', (e) => {
+        state.slowMoDelayMs = parseInt(e.target.value, 10);
+        if (state.slowMoActive && state.slowMoDelayMs > 0 && !state.slowMoTimer) {
+            state.slowMoTimer = setTimeout(() => advanceSlowMoStep(false), state.slowMoDelayMs);
+        }
+    });
+    document.getElementById('btn-slowmo-step').addEventListener('click', () => {
+        advanceSlowMoStep(true);
+    });
+
+    document.getElementById('btn-timing-clear').addEventListener('click', () => {
+        recordTimingSample(true);
+    });
+
+    document.getElementById('btn-timing-toggle').addEventListener('click', () => {
+        state.timingCollapsed = !state.timingCollapsed;
+        document.getElementById('btn-timing-toggle').textContent = state.timingCollapsed ? 'Expandir' : 'Minimizar';
+        document.getElementById('timing-canvas-wrap').classList.toggle('hidden', state.timingCollapsed);
+        updateTimingDockLayout();
+    });
+
+    document.getElementById('btn-view-simple').addEventListener('click', () => setViewMode('simple'));
+    document.getElementById('btn-view-detailed').addEventListener('click', () => setViewMode('detailed'));
+    document.getElementById('btn-view-complete').addEventListener('click', () => setViewMode('complete'));
+    document.getElementById('btn-complete-cmos').addEventListener('click', () => setCompleteSubMode('cmos'));
+    document.getElementById('btn-complete-gates').addEventListener('click', () => setCompleteSubMode('gates'));
+    document.getElementById('btn-interactive').addEventListener('click', toggleInteractiveMode);
+
+    document.getElementById('btn-cam-2d').addEventListener('click', () => fitCameraToCircuit(true));
+    document.getElementById('btn-cam-3d').addEventListener('click', () => fitCameraToCircuit(false));
+    document.getElementById('btn-cam-center').addEventListener('click', () => fitCameraToCircuit(true));
+
+    document.getElementById('tab-btn-system').addEventListener('click', () => setSidebarTab('system'));
+    document.getElementById('tab-btn-inspector').addEventListener('click', () => setSidebarTab('inspector'));
+
+    const sidebar = document.getElementById('details-sidebar');
+    const toggleBtn = document.getElementById('btn-toggle-sidebar');
+    const toggleSidebar = () => {
+        const isHidden = sidebar.classList.toggle('translate-x-full');
+        toggleBtn.className = isHidden
+            ? 'cad-btn px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap'
+            : 'cad-btn-active px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap';
+        updateTimingDockLayout();
+    };
+    toggleBtn.addEventListener('click', toggleSidebar);
+    document.getElementById('btn-close-sidebar').addEventListener('click', toggleSidebar);
+
+    // Physics Modal events
+    document.getElementById('btn-open-physics').addEventListener('click', () => openPhysicsModal('nmos'));
+    document.getElementById('btn-insp-open-guide').addEventListener('click', () => openPhysicsModal(state.currentGuideTopic));
+    document.getElementById('btn-close-physics').addEventListener('click', () => {
+        document.getElementById('physics-modal').classList.add('hidden');
+    });
+    document.getElementById('physics-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'physics-modal') document.getElementById('physics-modal').classList.add('hidden');
+    });
+    document.querySelectorAll('.physics-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectPhysicsTopic(btn.dataset.topic));
+    });
+
+    // Export Modal events
+    document.getElementById('btn-open-export').addEventListener('click', openExportModal);
+    const closeExport = () => document.getElementById('export-modal').classList.add('hidden');
+    document.getElementById('btn-close-export').addEventListener('click', closeExport);
+    document.getElementById('btn-export-cancel').addEventListener('click', closeExport);
+    document.getElementById('export-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'export-modal') closeExport();
+    });
+    document.getElementById('btn-exp-fmt-png').addEventListener('click', () => {
+        exportState.format = 'png';
+        updateExportModalUI();
+    });
+    document.getElementById('btn-exp-fmt-svg').addEventListener('click', () => {
+        exportState.format = 'svg';
+        updateExportModalUI();
+    });
+    document.getElementById('btn-exp-bg-solid').addEventListener('click', () => {
+        exportState.withBg = true;
+        updateExportModalUI();
+    });
+    document.getElementById('btn-exp-bg-transparent').addEventListener('click', () => {
+        exportState.withBg = false;
+        updateExportModalUI();
+    });
+    document.getElementById('btn-exp-theme-white').addEventListener('click', () => {
+        exportState.theme = 'white';
+        updateExportModalUI();
+    });
+    document.getElementById('btn-exp-theme-black').addEventListener('click', () => {
+        exportState.theme = 'black';
+        updateExportModalUI();
+    });
+    document.getElementById('export-scale-select').addEventListener('change', (e) => {
+        exportState.scale = parseInt(e.target.value, 10) || 2;
+        updateExportModalUI();
+    });
+    document.getElementById('export-grid-check').addEventListener('change', (e) => {
+        exportState.showGrid = e.target.checked;
+        updateExportModalUI();
+    });
+    document.getElementById('btn-export-confirm').addEventListener('click', executeExport);
+}
