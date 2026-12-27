@@ -10,6 +10,7 @@ import { renderCompleteView } from './completeLayout.js';
 import { fitCameraToCircuit } from './scene.js';
 import { computeStats, updateStatsUI } from '../ui/stats.js';
 import { showInspectorFor } from '../ui/inspector.js';
+import { renderLiveTheoryFor, highlightElectricalPath, clearLivePathHighlight, refreshLiveTheory } from '../ui/liveTheory.js';
 import { recordTimingSample } from '../ui/timingDiagram.js';
 import { renderTruthTable } from '../ui/truthTable.js';
 import { startSlowMoPropagation } from '../ui/slowMo.js';
@@ -120,6 +121,7 @@ export function renderActiveCircuit(autoFit = false) {
         state.scene.remove(state.selectedHighlight);
         state.selectedHighlight = null;
     }
+    clearLivePathHighlight();
 
     state.circuitGroup = new THREE.Group();
     state.clickableInputs = [];
@@ -377,6 +379,7 @@ export function renderActiveCircuit(autoFit = false) {
 
     state.scene.add(state.circuitGroup);
     updateStatsUI(stats);
+    refreshLiveTheory();
 
     if (autoFit && state.currentViewMode !== 'complete') fitCameraToCircuit(true);
 }
@@ -502,6 +505,7 @@ export function onCanvasClick(e) {
         state.scene.remove(state.selectedHighlight);
         state.selectedHighlight = null;
     }
+    clearLivePathHighlight();
 
     // 2. Check Individual Transistor Click (in Detailed View or Complete CMOS View)
     if (state.currentViewMode === 'detailed' || (state.currentViewMode === 'complete' && state.completeSubMode === 'cmos')) {
@@ -510,6 +514,8 @@ export function onCanvasClick(e) {
             const hit = tHits[0].object;
             state.selectedItem = hit.userData;
             showInspectorFor(hit.userData);
+            renderLiveTheoryFor(hit.userData);
+            highlightElectricalPath(hit, hit.userData);
             state.selectedHighlight = new THREE.Box3Helper(new THREE.Box3().setFromObject(hit), 0xdc2626);
             state.scene.add(state.selectedHighlight);
             return;
@@ -533,8 +539,10 @@ export function onCanvasClick(e) {
         const hit = wHits[0].object;
         state.selectedItem = hit.userData;
         showInspectorFor(hit.userData);
+        renderLiveTheoryFor(hit.userData);
         return;
     }
 
     state.selectedItem = null;
+    renderLiveTheoryFor(null);
 }

@@ -21,6 +21,7 @@ export const state = {
     clickableClockControls: [],
     draggingClockSlider: null,
     selectedHighlight: null,
+    livePathHighlight: null,
     selectedItem: null,
 
     // Circuit & simulator state

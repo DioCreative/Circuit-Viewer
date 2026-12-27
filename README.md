@@ -86,10 +86,10 @@ npm run build
  no modo CMOS, o consumo em repouso é praticamente zero e só dispara no momento exato da comutação. É a melhor forma
  visual de perceber porque é que o CMOS domina os processadores modernos.
 
-- ## Deteção de Glitches (Hazards) no Osciloscópio:
- Como já tens Câmara Lenta e Osciloscópio Digital, quando duas entradas chegam a uma porta com profundidades lógicas
- diferentes (por exemplo, uma direta e outra após um NOT), pode surgir um pulso falso momentâneo antes de o circuito
- estabilizar. Assinalar esse pico a amarelo no osciloscópio liga diretamente à tua secção de propagation delay.
+- ## Deteção de Glitches (Hazards) no Osciloscópio: DONE
+ > Como já tens Câmara Lenta e Osciloscópio Digital, quando duas entradas chegam a uma porta com profundidades lógicas
+ > diferentes (por exemplo, uma direta e outra após um NOT), pode surgir um pulso falso momentâneo antes de o circuito
+ > estabilizar. Assinalar esse pico a amarelo no osciloscópio liga diretamente à tua secção de propagation delay.
 
 - ## Expressão Booleana e Mapa de Karnaugh (K-Map): DONE
  > Como o simulador já calcula automaticamente a Tabela de Verdade completa, estás a um passo de gerar também a equação
