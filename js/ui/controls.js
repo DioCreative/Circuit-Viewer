@@ -359,4 +359,47 @@ export function bindUI() {
         updateExportModalUI();
     });
     document.getElementById('btn-export-confirm').addEventListener('click', executeExport);
+
+    // Atalhos de teclado globais (ignorados ao escrever em inputs/selects)
+    window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) {
+            if (e.key === 'Escape') e.target.blur();
+            return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        // Escape fecha qualquer modal aberto
+        if (e.key === 'Escape') {
+            ['settings-modal', 'export-modal', 'physics-modal'].forEach((id) => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+            return;
+        }
+
+        // Se algum modal estiver aberto, não disparar atalhos do canvas
+        const anyModalOpen = ['settings-modal', 'export-modal', 'physics-modal'].some((id) => {
+            const el = document.getElementById(id);
+            return el && !el.classList.contains('hidden');
+        });
+        if (anyModalOpen) return;
+
+        const key = e.key.toLowerCase();
+        if (key === '1') {
+            setViewMode('simple');
+        } else if (key === '2') {
+            setViewMode('detailed');
+        } else if (key === '3') {
+            setViewMode('complete');
+        } else if (key === 'c') {
+            fitCameraToCircuit(state.camera ? state.camera.isOrthographicCamera : (settings.defaultCamera === '2d'));
+        } else if (key === 'i') {
+            toggleInteractiveMode();
+        } else if (key === 's' && state.isInteractive) {
+            toggleSlowMo();
+        } else if (e.code === 'Space' && state.isInteractive && state.isSlowMo) {
+            e.preventDefault();
+            advanceSlowMoStep(true);
+        }
+    });
 }
