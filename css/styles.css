@@ -1,6 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
 @import "tailwindcss";
+/* Classic CAD Styling for Logisim · CMOS (Light & YouTube Dark Themes) */
 
-/* Classic CAD Styling for Logisim · CMOS (Light & Dark Themes) */
 :root {
     --ui-bg: #ffffff;
     --ui-surface: #f8fafc;
@@ -18,21 +19,25 @@
     --ui-bg: #0f0f0f;
     --ui-surface: #181818;
     --ui-surface-2: #272727;
-    --ui-border: #272727;
-    --ui-border-strong: #3f3f3f;
+    --ui-surface-hover: #303030;
+    --ui-border: rgba(255, 255, 255, 0.08);
+    --ui-border-strong: rgba(255, 255, 255, 0.14);
     --ui-text: #f1f1f1;
-    --ui-text-secondary: #d4d4d4;
+    --ui-text-secondary: #e5e5e5;
     --ui-text-muted: #aaaaaa;
     --ui-accent: #3ea6ff;
     --signal-high: #ff4e45;
+    color-scheme: dark;
 }
 
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Roboto', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     overflow: hidden;
     user-select: none;
     background-color: var(--ui-surface);
     color: var(--ui-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
 
 .font-mono-code {
@@ -59,6 +64,18 @@ body {
     background-color: var(--ui-surface-2);
     border-color: var(--ui-text-muted);
     color: var(--ui-text);
+}
+
+[data-theme="dark"] .cad-btn {
+    background-color: #272727;
+    border-color: rgba(255, 255, 255, 0.10);
+    color: #f1f1f1;
+}
+
+[data-theme="dark"] .cad-btn:hover {
+    background-color: #3f3f3f;
+    border-color: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
 }
 
 .cad-btn-active {
@@ -94,13 +111,34 @@ body {
 }
 
 [data-theme="dark"] .interactive-on {
-    background-color: rgba(255, 78, 69, 0.16);
+    background-color: rgba(255, 78, 69, 0.18);
     border-color: #ff4e45;
     color: #ff8983;
 }
 
 [data-theme="dark"] .interactive-on:hover {
-    background-color: rgba(255, 78, 69, 0.26);
+    background-color: rgba(255, 78, 69, 0.28);
+}
+
+.keybind-listening {
+    background-color: rgba(2, 132, 199, 0.12);
+    border: 1px solid #0284c7;
+    color: #0369a1;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.keybind-listening:hover {
+    background-color: rgba(2, 132, 199, 0.20);
+}
+
+[data-theme="dark"] .keybind-listening {
+    background-color: rgba(62, 166, 255, 0.18);
+    border-color: #3ea6ff;
+    color: #7cc4ff;
+}
+
+[data-theme="dark"] .keybind-listening:hover {
+    background-color: rgba(62, 166, 255, 0.28);
 }
 
 .drop-overlay {
@@ -115,7 +153,7 @@ body {
 }
 
 .modal-backdrop {
-    background-color: rgba(0, 0, 0, 0.60);
+    background-color: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(2px);
 }
 
@@ -155,7 +193,9 @@ body {
     background-color: rgba(255, 78, 69, 0.24);
 }
 
-/* Automatic Dark Mode adaptation for UI panels, headers, modals and inputs */
+/* =====================================================================
+   YouTube Dark Mode Polish: Elevation, Contrast, Banners & Range Sliders
+   ===================================================================== */
 [data-theme="dark"] header,
 [data-theme="dark"] aside,
 [data-theme="dark"] #timing-dock,
@@ -165,32 +205,45 @@ body {
     color: var(--ui-text) !important;
 }
 
-[data-theme="dark"] .bg-white {
-    background-color: var(--ui-bg) !important;
+/* Fix white translucent hint banner (#interactive-hint) & toast */
+[data-theme="dark"] #interactive-hint,
+[data-theme="dark"] #toast {
+    background-color: rgba(33, 33, 33, 0.96) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #f1f1f1 !important;
 }
 
-[data-theme="dark"] .bg-gray-50 {
+/* Surface elevation hierarchy: cards (#181818) pop softly against #0f0f0f */
+[data-theme="dark"] .bg-white {
     background-color: var(--ui-surface) !important;
+}
+
+[data-theme="dark"] .bg-gray-50,
+[data-theme="dark"] .bg-gray-50\/70 {
+    background-color: #1c1c1c !important;
 }
 
 [data-theme="dark"] .bg-gray-100 {
     background-color: var(--ui-surface-2) !important;
 }
 
+/* Crisp YouTube typography contrast */
 [data-theme="dark"] .text-gray-900,
 [data-theme="dark"] .text-gray-800 {
-    color: var(--ui-text) !important;
+    color: #f1f1f1 !important;
 }
 
 [data-theme="dark"] .text-gray-700 {
-    color: var(--ui-text-secondary) !important;
+    color: #e2e2e2 !important;
 }
 
 [data-theme="dark"] .text-gray-600,
-[data-theme="dark"] .text-gray-500 {
-    color: var(--ui-text-muted) !important;
+[data-theme="dark"] .text-gray-500,
+[data-theme="dark"] .text-gray-400 {
+    color: #aaaaaa !important;
 }
 
+/* Subtle borders instead of harsh grey lines */
 [data-theme="dark"] .border-gray-300,
 [data-theme="dark"] .border-gray-200 {
     border-color: var(--ui-border-strong) !important;
@@ -200,9 +253,23 @@ body {
     border-color: var(--ui-border) !important;
 }
 
-[data-theme="dark"] input,
+/* Text inputs & selects (excluding range sliders and checkboxes!) */
+[data-theme="dark"] input:not([type="range"]):not([type="checkbox"]),
 [data-theme="dark"] select {
-    background-color: var(--ui-surface) !important;
-    color: var(--ui-text) !important;
-    border-color: var(--ui-border-strong) !important;
+    background-color: #212121 !important;
+    color: #f1f1f1 !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+/* Clean modern range slider in Dark Mode */
+[data-theme="dark"] input[type="range"] {
+    background-color: transparent !important;
+    border: none !important;
+    accent-color: #f1f1f1;
+    height: 18px;
+}
+
+/* Active tab indicator in white on Dark Mode */
+[data-theme="dark"] .border-gray-900 {
+    border-color: #f1f1f1 !important;
 }

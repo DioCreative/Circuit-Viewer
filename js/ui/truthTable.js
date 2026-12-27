@@ -36,7 +36,7 @@ export function renderTruthTable() {
     });
     tt.outputs.forEach((p) => {
         const th = document.createElement('th');
-        th.className = 'px-1.5 py-1.5 font-semibold text-gray-900 bg-gray-100/70';
+        th.className = 'px-1.5 py-1.5 font-semibold text-gray-900';
         th.textContent = p.label;
         trH.appendChild(th);
     });

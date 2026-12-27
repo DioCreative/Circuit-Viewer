@@ -467,6 +467,7 @@ export function onCanvasClick(e) {
         const ud = clkHits[0].object.userData;
         if (ud.kind === 'clockPlayBtn' && ud.comp) {
             if (!state.isInteractive) toggleInteractiveMode();
+            state.selectedItem = { kind: 'clock', comp: ud.comp };
             toggleClockRun(ud.comp.id);
             renderActiveCircuit(false);
             return;
@@ -507,6 +508,7 @@ export function onCanvasClick(e) {
         const tHits = state.raycaster.intersectObjects(state.clickableTransistors, false);
         if (tHits.length > 0) {
             const hit = tHits[0].object;
+            state.selectedItem = hit.userData;
             showInspectorFor(hit.userData);
             state.selectedHighlight = new THREE.Box3Helper(new THREE.Box3().setFromObject(hit), 0xdc2626);
             state.scene.add(state.selectedHighlight);
@@ -514,10 +516,11 @@ export function onCanvasClick(e) {
         }
     }
 
-    // 3. Check Gate / Pin Click
+    // 3. Check Gate / Pin / Clock Click
     const gHits = state.raycaster.intersectObjects(state.clickableGates, false);
     if (gHits.length > 0) {
         const hit = gHits[0].object;
+        state.selectedItem = hit.userData;
         showInspectorFor(hit.userData);
         state.selectedHighlight = new THREE.Box3Helper(new THREE.Box3().setFromObject(hit), 0x111827);
         state.scene.add(state.selectedHighlight);
@@ -528,7 +531,10 @@ export function onCanvasClick(e) {
     const wHits = state.raycaster.intersectObjects(state.clickableWires, false);
     if (wHits.length > 0) {
         const hit = wHits[0].object;
+        state.selectedItem = hit.userData;
         showInspectorFor(hit.userData);
         return;
     }
+
+    state.selectedItem = null;
 }

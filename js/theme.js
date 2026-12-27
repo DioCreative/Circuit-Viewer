@@ -30,7 +30,18 @@ export const THEMES = {
         textPrimary: '#0f172a',
         textSecondary: '#64748b',
         textHigh: '#dc2626',
-        accent: '#0284c7'
+        accent: '#0284c7',
+
+        // Cronograma / Osciloscópio Digital
+        timingBg: '#ffffff',
+        timingLabelBg: '#f8fafc',
+        timingGrid: '#e2e8f0',
+        timingDivider: '#cbd5e1',
+        timingRefLine: '#e2e8f0',
+        timingText: '#0f172a',
+        timingMuted: '#64748b',
+        timingWaveLow: '#1f2937',
+        timingWaveHigh: '#dc2626'
     },
     dark: {
         // Canvas & Three.js (YouTube Dark: carvão neutro sem tom azulado)
@@ -61,7 +72,18 @@ export const THEMES = {
         textPrimary: '#f1f1f1',
         textSecondary: '#aaaaaa',
         textHigh: '#ff4e45',
-        accent: '#3ea6ff'
+        accent: '#3ea6ff',
+
+        // Cronograma / Osciloscópio Digital (YouTube Dark)
+        timingBg: '#0f0f0f',
+        timingLabelBg: '#181818',
+        timingGrid: 'rgba(255, 255, 255, 0.08)',
+        timingDivider: 'rgba(255, 255, 255, 0.16)',
+        timingRefLine: 'rgba(255, 255, 255, 0.12)',
+        timingText: '#f1f1f1',
+        timingMuted: '#aaaaaa',
+        timingWaveLow: '#9ca3af',
+        timingWaveHigh: '#ff4e45'
     }
 };
 

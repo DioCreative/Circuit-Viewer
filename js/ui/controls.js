@@ -9,7 +9,8 @@ import { setSidebarTab, openPhysicsModal, selectPhysicsTopic } from './inspector
 import { renderTruthTable } from './truthTable.js';
 import { recordTimingSample, updateTimingDockLayout } from './timingDiagram.js';
 import { stopSlowMoPropagation, advanceSlowMoStep, toggleSlowMo } from './slowMo.js';
-import { stopAllClocks } from './clockManager.js';
+import { stopAllClocks, toggleClockRun } from './clockManager.js';
+import { bindKeybindsSettingsUI, matchesKeybind, isCapturingKeybind } from './keybinds.js';
 import { exportState, updateExportModalUI, openExportModal, executeExport } from './exportModal.js';
 import { settings, bindSettingsUI, saveSettings } from './settings.js';
 
@@ -303,6 +304,7 @@ export function bindUI() {
     document.getElementById('btn-close-sidebar').addEventListener('click', toggleSidebar);
 
     bindSettingsUI();
+    bindKeybindsSettingsUI();
 
     // Physics Modal events
     document.getElementById('btn-open-physics').addEventListener('click', () => openPhysicsModal('nmos'));
@@ -360,8 +362,10 @@ export function bindUI() {
     });
     document.getElementById('btn-export-confirm').addEventListener('click', executeExport);
 
-    // Atalhos de teclado globais (ignorados ao escrever em inputs/selects)
+    // Atalhos de teclado globais personalizáveis (ignorados ao escrever em inputs/selects)
     window.addEventListener('keydown', (e) => {
+        if (isCapturingKeybind()) return;
+
         const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable) {
             if (e.key === 'Escape') e.target.blur();
@@ -384,22 +388,48 @@ export function bindUI() {
         });
         if (anyModalOpen) return;
 
-        const key = e.key.toLowerCase();
-        if (key === '1') {
+        if (matchesKeybind(e, 'viewSimple')) {
             setViewMode('simple');
-        } else if (key === '2') {
+        } else if (matchesKeybind(e, 'viewDetailed')) {
             setViewMode('detailed');
-        } else if (key === '3') {
+        } else if (matchesKeybind(e, 'viewComplete')) {
             setViewMode('complete');
-        } else if (key === 'c') {
+        } else if (matchesKeybind(e, 'centerCamera')) {
             fitCameraToCircuit(state.camera ? state.camera.isOrthographicCamera : (settings.defaultCamera === '2d'));
-        } else if (key === 'i') {
+        } else if (matchesKeybind(e, 'toggleCameraMode')) {
+            const currently2D = state.camera ? state.camera.isOrthographicCamera : true;
+            fitCameraToCircuit(!currently2D);
+        } else if (matchesKeybind(e, 'toggleInteractive')) {
             toggleInteractiveMode();
-        } else if (key === 's' && state.isInteractive) {
+        } else if (matchesKeybind(e, 'toggleSlowMo') && state.isInteractive) {
             toggleSlowMo();
-        } else if (e.code === 'Space' && state.isInteractive && state.isSlowMo) {
-            e.preventDefault();
-            advanceSlowMoStep(true);
+        } else if (matchesKeybind(e, 'toggleSidebar')) {
+            toggleSidebar();
+        } else if (matchesKeybind(e, 'openExport')) {
+            openExportModal();
+        } else if (matchesKeybind(e, 'toggleGrid')) {
+            const gridChk = document.getElementById('set-show-grid');
+            if (gridChk) {
+                gridChk.checked = !gridChk.checked;
+                gridChk.dispatchEvent(new Event('change'));
+            }
+        } else if (matchesKeybind(e, 'actionSpace')) {
+            // Prioridade 1: Se um Clock estiver selecionado, alterna Play / Pause
+            if (state.selectedItem && state.selectedItem.kind === 'clock' && state.selectedItem.comp) {
+                e.preventDefault();
+                if (!state.isInteractive) toggleInteractiveMode();
+                const nowRunning = toggleClockRun(state.selectedItem.comp.id);
+                renderActiveCircuit(false);
+                const playBtn = document.getElementById('btn-clk-play');
+                if (playBtn) {
+                    playBtn.textContent = nowRunning ? '⏸ Pausar' : '▶ Iniciar';
+                    playBtn.className = `flex-1 ${nowRunning ? 'interactive-on' : 'cad-btn-active'} py-1.5 px-3 rounded text-xs font-semibold`;
+                }
+            } else if (state.isInteractive && state.isSlowMo) {
+                // Prioridade 2: Avançar +1 passo na Câmara Lenta
+                e.preventDefault();
+                advanceSlowMoStep(true);
+            }
         }
     });
 }

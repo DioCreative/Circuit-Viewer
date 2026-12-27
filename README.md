@@ -63,12 +63,12 @@ npm run build
  (de VDD até à saída ou da saída até GND) e mostrar a expressão booleana da porta torna a teoria muito mais intuitiva de
  estudar.
 
-- ## Mais componentes nativos do Logisim:
+- ## Mais componentes nativos do Logisim: DONE
  > Para aguentar circuitos sequenciais e aritméticos mais ambiciosos, os próximos
  > blocos que fazem mais diferença são um Clock automático (com Play/Pause e frequência ajustável)
  >   - Multiplexadores (MUX) e Flip-Flops (D, JK, T) podem ser criados com os gates menores
-
-- ## Métricas de engenharia no painel Sistema:
+ 
+- ## Métricas de engenharia no painel Sistema: DONE
  > Como já tens o grafo do circuito montado, é simples calcular e mostrar a
  > profundidade lógica (caminho crítico em número de portas), o que liga diretamente à teoria de atraso de propagação
  > (propagation delay), e talvez um botão para abrir um painel com mais teoria a explicar as demoras (relativas á
