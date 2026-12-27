@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { state } from '../state.js';
 import { getActiveTheme } from '../theme.js';
-import { applyThemeToMaterials } from '../render/materials.js';
+import { applyThemeMaterials } from '../render/materials.js';
 import { renderActiveCircuit } from '../render/renderer.js';
 import { fitCameraToCircuit } from '../render/scene.js';
 import { drawTimingDiagram } from './timingDiagram.js';
@@ -76,8 +76,8 @@ export function applySettings({ reRender = true, applyCamera = false } = {}) {
 
     // Atualizar materiais 3D e fundo da cena Three.js
     const theme = getActiveTheme();
-    if (typeof applyThemeToMaterials === 'function') {
-        applyThemeToMaterials();
+    if (typeof applyThemeMaterials === 'function') {
+        applyThemeMaterials();
     }
     if (state.scene) {
         state.scene.background = new THREE.Color(theme.bgHex);

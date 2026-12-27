@@ -41,7 +41,9 @@ export const THEMES = {
         timingText: '#0f172a',
         timingMuted: '#64748b',
         timingWaveLow: '#1f2937',
-        timingWaveHigh: '#dc2626'
+        timingWaveHigh: '#dc2626',
+        timingGlitch: '#d97706',
+        timingGlitchBg: 'rgba(245, 158, 11, 0.20)'
     },
     dark: {
         // Canvas & Three.js (YouTube Dark: carvão neutro sem tom azulado)
@@ -83,7 +85,9 @@ export const THEMES = {
         timingText: '#f1f1f1',
         timingMuted: '#aaaaaa',
         timingWaveLow: '#9ca3af',
-        timingWaveHigh: '#ff4e45'
+        timingWaveHigh: '#ff4e45',
+        timingGlitch: '#facc15',
+        timingGlitchBg: 'rgba(250, 204, 21, 0.20)'
     }
 };
 

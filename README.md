@@ -91,15 +91,15 @@ npm run build
  diferentes (por exemplo, uma direta e outra após um NOT), pode surgir um pulso falso momentâneo antes de o circuito
  estabilizar. Assinalar esse pico a amarelo no osciloscópio liga diretamente à tua secção de propagation delay.
 
-- ## Expressão Booleana e Mapa de Karnaugh (K-Map):
+- ## Expressão Booleana e Mapa de Karnaugh (K-Map): DONE
  > Como o simulador já calcula automaticamente a Tabela de Verdade completa, estás a um passo de gerar também a equação
  > booleana do circuito e o Mapa de Karnaugh (para circuitos combinatórios até 4 entradas) no painel lateral.
  > (Adicionar um botão que mostra um painel com todos esses novos dados, mapa de Karnaugh e circuito booleano, para
  > permitir ser apenas uma resposta se alguêm quiser calcular no papel primeiro)
 
-- ## Persistência em localStorage nas Definições:
- Quando criares o menu de Settings (tema claro/escuro, RTL/CMOS, velocidade da câmara lenta), guarda as escolhas em
- localStorage para a aplicação abrir sempre exatamente como a deixaste.
+- ## Persistência em localStorage nas Definições: DONE
+ > Quando criares o menu de Settings (tema claro/escuro, RTL/CMOS, velocidade da câmara lenta), guarda as escolhas em
+ > localStorage para a aplicação abrir sempre exatamente como a deixaste.
 
 - ## Fix 2:
  Organizar melhor o menu de teorias (Física e Componentes). Em vez desse botão, colocar um botão de (Teoria) ou algo

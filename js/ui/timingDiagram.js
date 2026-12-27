@@ -50,6 +50,66 @@ export function recordTimingSample(reset = false) {
     drawTimingDiagram();
 }
 
+/**
+ * Deteta Glitches (Hazards estáticos 0->1->0, 1->0->1 ou dinâmicos) nas saídas.
+ * Um glitch ocorre quando, durante uma única onda de propagação (entradas constantes
+ * em Câmara Lenta), uma saída muda de estado e volta atrás (2 ou mais transições)
+ * antes de estabilizar.
+ */
+function detectGlitches(samples, inputs, outputs) {
+    const glitchMap = new Map(); // outputPinId -> Set<sampleIndex>
+    let totalGlitchPulses = 0;
+
+    if (samples.length < 3 || outputs.length === 0) {
+        return { glitchMap, totalGlitchPulses };
+    }
+
+    const inputsEqual = (a, b) => {
+        for (const inp of inputs) {
+            if ((a.values.get(inp.id) || 0) !== (b.values.get(inp.id) || 0)) return false;
+        }
+        return true;
+    };
+
+    // Agrupar amostras consecutivas onde as entradas se mantiveram constantes (mesma onda Δ)
+    let start = 0;
+    while (start < samples.length) {
+        let end = start;
+        while (end + 1 < samples.length && inputsEqual(samples[start], samples[end + 1])) {
+            end++;
+        }
+
+        // Precisamos de pelo menos 3 amostras na mesma onda (ex: estado inicial -> pico -> retorno)
+        if (end - start >= 2) {
+            outputs.forEach((out) => {
+                const transitions = [];
+                for (let i = start + 1; i <= end; i++) {
+                    const prevV = samples[i - 1].values.get(out.id) || 0;
+                    const currV = samples[i].values.get(out.id) || 0;
+                    if (currV !== prevV) transitions.push(i);
+                }
+
+                // Se houve 2+ transições na saída sem nenhuma entrada mudar -> Glitch / Hazard!
+                if (transitions.length >= 2) {
+                    const firstT = transitions[0];
+                    const lastT = transitions[transitions.length - 1];
+                    if (!glitchMap.has(out.id)) glitchMap.set(out.id, new Set());
+                    const set = glitchMap.get(out.id);
+
+                    for (let i = firstT; i < lastT; i++) {
+                        set.add(i);
+                    }
+                    totalGlitchPulses++;
+                }
+            });
+        }
+
+        start = end + 1;
+    }
+
+    return { glitchMap, totalGlitchPulses };
+}
+
 export function drawTimingDiagram() {
     const canvas = document.getElementById('timing-canvas');
     const wrap = document.getElementById('timing-canvas-wrap');
@@ -110,6 +170,20 @@ export function drawTimingDiagram() {
     const visibleSlots = Math.max(10, Math.min(MAX_SAMPLES, Math.floor(plotW / 54)));
     const stepW = plotW / visibleSlots;
 
+    // Detetar glitches (hazards) nas amostras visíveis
+    const { glitchMap, totalGlitchPulses } = detectGlitches(samples, inputs, outputs);
+    const glitchBadge = document.getElementById('timing-glitch-badge');
+    if (glitchBadge) {
+        if (totalGlitchPulses > 0) {
+            glitchBadge.textContent = totalGlitchPulses === 1
+                ? '⚠ Glitch (Hazard)'
+                : `⚠ ${totalGlitchPulses} Glitches`;
+            glitchBadge.classList.remove('hidden');
+        } else {
+            glitchBadge.classList.add('hidden');
+        }
+    }
+
     // 3. Grelha vertical e rótulos de tempo (t0, t1, ...)
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
@@ -131,13 +205,14 @@ export function drawTimingDiagram() {
         }
     }
 
-    // 4. Desenhar cada canal (etiqueta + linha divisória + onda quadrada)
+    // 4. Desenhar cada canal (etiqueta + linha divisória + onda quadrada + destaque de glitches)
     channels.forEach((ch, idx) => {
         const yTop = idx * rowH;
         const yBot = yTop + rowH;
         const padY = Math.max(4, rowH * 0.22);
         const yHigh = yTop + padY;
         const yLow = yBot - padY;
+        const chGlitches = ch.isOutput ? glitchMap.get(ch.id) : null;
 
         // Separador horizontal entre canais (mais forte entre entradas e saídas)
         if (idx > 0) {
@@ -184,14 +259,22 @@ export function drawTimingDiagram() {
             const x0 = labelColW + i * stepW;
             const x1 = x0 + stepW;
             const y = v ? yHigh : yLow;
+            const isGlitch = !!(chGlitches && chGlitches.has(i));
+            const prevIsGlitch = !!(chGlitches && chGlitches.has(i - 1));
+
+            // Fundo amarelo translúcido se esta amostra for um Glitch (Hazard)
+            if (isGlitch) {
+                ctx.fillStyle = theme.timingGlitchBg;
+                ctx.fillRect(x0, yTop + 1, stepW, rowH - 2);
+            }
 
             // Transição vertical entre amostra anterior e atual
             if (i > 0) {
                 const prevV = samples[i - 1].values.get(ch.id) || 0;
                 if (prevV !== v) {
                     const prevY = prevV ? yHigh : yLow;
-                    ctx.strokeStyle = theme.timingWaveLow;
-                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = (isGlitch || prevIsGlitch) ? theme.timingGlitch : theme.timingWaveLow;
+                    ctx.lineWidth = (isGlitch || prevIsGlitch) ? 2.2 : 1.5;
                     ctx.beginPath();
                     ctx.moveTo(x0, prevY);
                     ctx.lineTo(x0, y);
@@ -200,12 +283,23 @@ export function drawTimingDiagram() {
             }
 
             // Segmento horizontal da amostra
-            ctx.strokeStyle = v ? theme.timingWaveHigh : theme.timingWaveLow;
-            ctx.lineWidth = v ? 2.0 : 1.5;
+            ctx.strokeStyle = isGlitch
+                ? theme.timingGlitch
+                : (v ? theme.timingWaveHigh : theme.timingWaveLow);
+            ctx.lineWidth = isGlitch ? 2.6 : (v ? 2.0 : 1.5);
             ctx.beginPath();
             ctx.moveTo(x0, y);
             ctx.lineTo(x1, y);
             ctx.stroke();
+
+            // Pequeno indicador ⚡ no centro do pulso de glitch
+            if (isGlitch) {
+                ctx.fillStyle = theme.timingGlitch;
+                ctx.font = '700 9px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⚡', x0 + stepW / 2, yTop + rowH / 2);
+            }
         }
     });
 
