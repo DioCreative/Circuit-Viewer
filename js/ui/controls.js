@@ -12,6 +12,7 @@ import { stopSlowMoPropagation, advanceSlowMoStep, toggleSlowMo } from './slowMo
 import { stopAllClocks, toggleClockRun } from './clockManager.js';
 import { bindKeybindsSettingsUI, matchesKeybind, isCapturingKeybind } from './keybinds.js';
 import { exportState, updateExportModalUI, openExportModal, executeExport } from './exportModal.js';
+import { openKarnaughModal, closeKarnaughModal } from './karnaughModal.js';
 import { settings, bindSettingsUI, saveSettings } from './settings.js';
 
 export function showToast(msg) {
@@ -362,6 +363,15 @@ export function bindUI() {
     });
     document.getElementById('btn-export-confirm').addEventListener('click', executeExport);
 
+    // Karnaugh Map & Boolean Expression Modal events
+    document.getElementById('btn-open-kmap')?.addEventListener('click', openKarnaughModal);
+    document.getElementById('btn-close-kmap')?.addEventListener('click', closeKarnaughModal);
+    document.getElementById('btn-kmap-done')?.addEventListener('click', closeKarnaughModal);
+    document.getElementById('kmap-modal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'kmap-modal') closeKarnaughModal();
+    });
+
+
     // Atalhos de teclado globais personalizáveis (ignorados ao escrever em inputs/selects)
     window.addEventListener('keydown', (e) => {
         if (isCapturingKeybind()) return;
@@ -375,14 +385,14 @@ export function bindUI() {
 
         // Escape fecha qualquer modal aberto
         if (e.key === 'Escape') {
-            ['settings-modal', 'export-modal', 'physics-modal'].forEach((id) => {
+            ['settings-modal', 'export-modal', 'physics-modal', 'kmap-modal'].forEach((id) => {
                 document.getElementById(id)?.classList.add('hidden');
             });
             return;
         }
 
         // Se algum modal estiver aberto, não disparar atalhos do canvas
-        const anyModalOpen = ['settings-modal', 'export-modal', 'physics-modal'].some((id) => {
+        const anyModalOpen = ['settings-modal', 'export-modal', 'physics-modal', 'kmap-modal'].some((id) => {
             const el = document.getElementById(id);
             return el && !el.classList.contains('hidden');
         });

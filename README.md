@@ -67,18 +67,18 @@ npm run build
  > Para aguentar circuitos sequenciais e aritméticos mais ambiciosos, os próximos
  > blocos que fazem mais diferença são um Clock automático (com Play/Pause e frequência ajustável)
  >   - Multiplexadores (MUX) e Flip-Flops (D, JK, T) podem ser criados com os gates menores
- 
+
 - ## Métricas de engenharia no painel Sistema: DONE
  > Como já tens o grafo do circuito montado, é simples calcular e mostrar a
  > profundidade lógica (caminho crítico em número de portas), o que liga diretamente à teoria de atraso de propagação
  > (propagation delay), e talvez um botão para abrir um painel com mais teoria a explicar as demoras (relativas á
  > velocidade da luz e assim)
 
-- ## Atalhos de teclado e apresentação no GitHub:
- Atalhos simples (1, 2, 3 para mudar de vista, Espaço para avançar passo
- na câmara lenta, C para centrar) dão logo outra fluidez ao uso diário.
- E um README.md no repositório com um GIF curto a mostrar a transição de Vista Simples → CMOS → Completa valoriza imenso
-  o projeto como peça de portfólio.
+- ## Atalhos de teclado e apresentação no GitHub: DONE
+ > Atalhos simples (1, 2, 3 para mudar de vista, Espaço para avançar passo
+ > na câmara lenta, C para centrar) dão logo outra fluidez ao uso diário.
+ > E um README.md no repositório com um GIF curto a mostrar a transição de Vista Simples → CMOS → Completa valoriza imenso
+ > o projeto como peça de portfólio.
 
 - ## Consumo Estático vs. Dinâmico (ao alternar RTL ↔ CMOS):
 Já que vais ter os dois modos nas definições, podes mostrar um indicador simples de corrente/potência. No modo RTL,
