@@ -81,7 +81,7 @@ npm run build
  > o projeto como peça de portfólio.
 
 - ## Consumo Estático vs. Dinâmico (ao alternar RTL ↔ CMOS):
-Já que vais ter os dois modos nas definições, podes mostrar um indicador simples de corrente/potência. No modo RTL,
+ Já que vais ter os dois modos nas definições, podes mostrar um indicador simples de corrente/potência. No modo RTL,
  vê-se logo que existe dissipação contínua de energia na resistência sempre que o transístor conduz (consumo estático);
  no modo CMOS, o consumo em repouso é praticamente zero e só dispara no momento exato da comutação. É a melhor forma
  visual de perceber porque é que o CMOS domina os processadores modernos.
@@ -92,15 +92,10 @@ Já que vais ter os dois modos nas definições, podes mostrar um indicador simp
  estabilizar. Assinalar esse pico a amarelo no osciloscópio liga diretamente à tua secção de propagation delay.
 
 - ## Expressão Booleana e Mapa de Karnaugh (K-Map):
- Como o simulador já calcula automaticamente a Tabela de Verdade completa, estás a um passo de gerar também a equação
- booleana do circuito e o Mapa de Karnaugh (para circuitos combinatórios até 4 entradas) no painel lateral.
- (Adicionar um botão que mostra um painel com todos esses novos dados, mapa de Karnaugh e circuito booleano, para
- permitir ser apenas uma resposta se alguêm quiser calcular no papel primeiro)
-
-- ## Suporte a Barramentos Multi-bit (Splitter) do Logisim:
- Se o objetivo é avançar para o nível Register Transfer Level (como no artigo que guardaste — registos, somadores de
- 4/8 bits ou uma pequena ALU), suportar fios com largura maior que 1 bit e o componente Splitter do Logisim é o que vai
- permitir importar esses circuitos sem erro.
+ > Como o simulador já calcula automaticamente a Tabela de Verdade completa, estás a um passo de gerar também a equação
+ > booleana do circuito e o Mapa de Karnaugh (para circuitos combinatórios até 4 entradas) no painel lateral.
+ > (Adicionar um botão que mostra um painel com todos esses novos dados, mapa de Karnaugh e circuito booleano, para
+ > permitir ser apenas uma resposta se alguêm quiser calcular no papel primeiro)
 
 - ## Persistência em localStorage nas Definições:
  Quando criares o menu de Settings (tema claro/escuro, RTL/CMOS, velocidade da câmara lenta), guarda as escolhas em
@@ -122,3 +117,12 @@ Já que vais ter os dois modos nas definições, podes mostrar um indicador simp
 - ## Fix 3:
  Melhorar a exposição de informação no painel lateral, separando em blocos que deêm para minimizar (apenas os
  necessários de minimizar, os restantes mantém-se abertos)
+
+
+
+# === Futura Versão 2.0: ===
+
+- ## Suporte a Barramentos Multi-bit (Splitter) do Logisim:
+ Se o objetivo é avançar para o nível Register Transfer Level (como no artigo que guardaste — registos, somadores de
+ 4/8 bits ou uma pequena ALU), suportar fios com largura maior que 1 bit e o componente Splitter do Logisim é o que vai
+ permitir importar esses circuitos sem erro.
