@@ -1,6 +1,7 @@
 import { state } from '../state.js';
 import { PRESETS } from '../data/presets.js';
 import { parseLogisimXML } from '../core/parser.js';
+import { normalizeLibFilename, resolveCircuitSubcircuits } from '../core/gateMetadata.js';
 import { CircuitSimulator } from '../core/simulator.js';
 import { renderActiveCircuit } from '../render/renderer.js';
 import { fitCameraToCircuit } from '../render/scene.js';
@@ -22,8 +23,11 @@ export function showToast(msg) {
 export function loadXMLString(xmlText, sourceName = '') {
     try {
         stopSlowMoPropagation(false);
-        const circuits = parseLogisimXML(xmlText);
+        const circuits = parseLogisimXML(xmlText, state.externalLibraries);
         state.loadedCircuits = circuits;
+        if (sourceName) {
+            state.externalLibraries.set(normalizeLibFilename(sourceName), { fileName: sourceName, circuits });
+        }
         state.activeCircuitIndex = 0;
         state.selectedItem = null;
 
@@ -48,28 +52,92 @@ export function loadXMLString(xmlText, sourceName = '') {
         renderActiveCircuit(true);
         recordTimingSample(true);
         renderTruthTable();
-        if (sourceName) showToast(`Ficheiro "${sourceName}" carregado.`);
+        // Avisar se existirem bibliotecas externas em falta
+        const missingLibs = new Set();
+        circuits.forEach((c) => {
+            (c.comps || []).forEach((comp) => {
+                if (comp.externalLibFile && !state.externalLibraries.has(normalizeLibFilename(comp.externalLibFile))) {
+                    missingLibs.add(comp.externalLibFile);
+                }
+            });
+        });
+        if (missingLibs.size > 0) {
+            const listStr = Array.from(missingLibs).join(', ');
+            showToast(`Biblioteca externa em falta: "${listStr}". Seleciona ou arrasta ambos os .circ em conjunto.`);
+        } else if (sourceName) {
+            showToast(`Ficheiro "${sourceName}" carregado.`);
+        }
     } catch (err) {
         console.error(err);
         showToast(err.message || 'Erro ao ler o ficheiro .circ.');
     }
 }
 
+function readFileAsTextSmart(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const text = e.target.result || '';
+            if (text.includes('\uFFFD')) {
+                const fallbackReader = new FileReader();
+                fallbackReader.onload = (ev) => resolve(ev.target.result || '');
+                fallbackReader.onerror = reject;
+                fallbackReader.readAsText(file, 'ISO-8859-1');
+            } else {
+                resolve(text);
+            }
+        };
+        reader.onerror = reject;
+        reader.readAsText(file, 'UTF-8');
+    });
+}
+
 export function handleFile(file) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        const text = e.target.result || '';
-        // If UTF-8 decoding produced replacement characters (common on Windows Latin-1 .circ files), retry with ISO-8859-1
-        if (text.includes('\uFFFD')) {
-            const fallbackReader = new FileReader();
-            fallbackReader.onload = (ev) => loadXMLString(ev.target.result || '', file.name);
-            fallbackReader.readAsText(file, 'ISO-8859-1');
-        } else {
-            loadXMLString(text, file.name);
+    handleFiles([file]);
+}
+
+export async function handleFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => /\.(circ|xml)$/i.test(f.name));
+    if (files.length === 0) {
+        showToast('Apenas ficheiros .circ (Logisim) são suportados.');
+        return;
+    }
+
+    if (files.length === 1) {
+        const text = await readFileAsTextSmart(files[0]);
+        loadXMLString(text, files[0].name);
+        return;
+    }
+
+    // Múltiplos ficheiros .circ carregados em conjunto: registar todos como bibliotecas externas
+    try {
+        const parsedEntries = [];
+        for (const f of files) {
+            const text = await readFileAsTextSmart(f);
+            const circuits = parseLogisimXML(text, state.externalLibraries);
+            const norm = normalizeLibFilename(f.name);
+            const entry = { fileName: f.name, norm, text, circuits };
+            state.externalLibraries.set(norm, { fileName: f.name, circuits });
+            parsedEntries.push(entry);
         }
-    };
-    reader.readAsText(file, 'UTF-8');
+
+        // Identificar qual é o ficheiro principal (o que referencia outro dos ficheiros carregados)
+        const loadedNorms = new Set(parsedEntries.map(e => e.norm));
+        let mainEntry = parsedEntries.find((entry) =>
+            entry.circuits.some((c) =>
+                Object.values(c.externalLibs || {}).some(libFile => loadedNorms.has(normalizeLibFilename(libFile)))
+            )
+        ) || parsedEntries[0];
+
+        // Re-resolver sub-circuitos agora que todas as bibliotecas estão em memória
+        parsedEntries.forEach((e) => resolveCircuitSubcircuits(e.circuits, state.externalLibraries));
+        loadXMLString(mainEntry.text, mainEntry.fileName);
+        showToast(`Carregado "${mainEntry.fileName}" com ${files.length - 1} biblioteca(s) externa(s).`);
+    } catch (err) {
+        console.error(err);
+        showToast(err.message || 'Erro ao carregar os ficheiros .circ.');
+    }
 }
 
 export function setViewMode(mode) {
@@ -99,7 +167,7 @@ export function setCompleteSubMode(subMode) {
     const idleCls = 'px-2 py-1 rounded-sm text-[11px] font-medium text-gray-600 hover:text-gray-900';
     document.getElementById('btn-complete-cmos').className = subMode === 'cmos' ? activeCls : idleCls;
     document.getElementById('btn-complete-gates').className = subMode === 'gates' ? activeCls : idleCls;
-    if (state.currentViewMode === 'complete') renderActiveCircuit(true);
+    if (state.currentViewMode === 'complete') renderActiveCircuit(false);
 }
 
 export function toggleInteractiveMode() {
@@ -132,7 +200,7 @@ export function toggleInteractiveMode() {
 
 export function bindUI() {
     document.getElementById('file-input').addEventListener('change', (e) => {
-        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+        if (e.target.files.length > 0) handleFiles(e.target.files);
         e.target.value = '';
     });
 
@@ -158,12 +226,7 @@ export function bindUI() {
         dropOverlay.classList.add('hidden');
         dropOverlay.classList.remove('flex');
         if (e.dataTransfer.files.length > 0) {
-            const file = e.dataTransfer.files[0];
-            if (/\.(circ|xml)$/i.test(file.name)) {
-                handleFile(file);
-            } else {
-                showToast('Apenas ficheiros .circ (Logisim) são suportados.');
-            }
+            handleFiles(e.dataTransfer.files);
         }
     });
 

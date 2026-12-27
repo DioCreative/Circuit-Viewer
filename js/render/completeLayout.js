@@ -136,6 +136,8 @@ function drawElkLayout(laidOutGraph, nodeMetaMap, edgesMeta, isCMOS, targetGroup
     junctionPoints.forEach(({ x, z, val }) => {
         addFlatJunctionDot(targetGroup, x, z, val);
     });
+
+    targetGroup.updateMatrixWorld(true);
 }
 
 /**
@@ -198,7 +200,8 @@ export function renderCompleteView(circuit, onLayoutReady = null) {
     });
 
     // Chave de cache baseada na estrutura topológica + modo CMOS/Portas
-    const layoutKey = `${circuit.name}|${isCMOS ? 'cmos' : 'gates'}|${nodesMeta.length}|${edgesMeta.length}`;
+    const nodeSig = nodesMeta.map(n => n.id).join(',');
+    const layoutKey = `${circuit.name}|${isCMOS ? 'cmos' : 'gates'}|${state.externalLibraries.size}|${nodeSig}|${edgesMeta.length}`;
     if (cachedLayoutKey === layoutKey && cachedElkGraph) {
         drawElkLayout(cachedElkGraph, nodeMetaMap, edgesMeta, isCMOS, state.circuitGroup);
         if (onLayoutReady) onLayoutReady();

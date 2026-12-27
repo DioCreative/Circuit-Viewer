@@ -23,6 +23,7 @@ export const state = {
 
     // Circuit & simulator state
     loadedCircuits: [],
+    externalLibraries: new Map(), // normalizedFilename -> { fileName, circuits }
     activeCircuitIndex: 0,
     simulator: null,
 

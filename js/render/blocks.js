@@ -1,25 +1,42 @@
 import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
-import { getCircuitByName, getSubcircuitSpec } from '../core/gateMetadata.js';
-import { MATS } from './materials.js';
+import {
+    getCircuitByName,
+    getSubcircuitSpec,
+    getGateCMOSInfo,
+    getGateTotalWidth,
+    getFacingRotationY
+} from '../core/gateMetadata.js';
+import { MATS, getSignalMat, getSignalRadius } from './materials.js';
 import { getActiveTheme } from '../theme.js';
-import { createTextSprite } from './primitives.js';
+import { createTextSprite, createWireSegment, addPolyline } from './primitives.js';
+import { buildSimpleGate } from './simpleView.js';
 import { computeStats } from '../ui/stats.js';
 
+function addTerminalDot(group, x, z, val, baseR = 0.095) {
+    const r = getSignalRadius(val, baseR);
+    const geo = new THREE.CylinderGeometry(r, r, 0.032, 14);
+    const dot = new THREE.Mesh(geo, getSignalMat(val));
+    dot.position.set(x, 0.08, z);
+    dot.renderOrder = 4;
+    group.add(dot);
+}
+
+/**
+ * Vista Simples: Bloco fechado (chip DIP) com os pinos exatamente nas coordenadas
+ * reais detetadas do ficheiro .circ do Logisim.
+ */
 export function buildSubcircuitBlock(comp) {
     const group = new THREE.Group();
-    const subCirc = getCircuitByName(comp.name);
-    const spec = getSubcircuitSpec(subCirc);
+    const subCirc = getCircuitByName(comp.name, comp);
+    const spec = getSubcircuitSpec(subCirc, comp);
     const stats = computeStats(subCirc);
 
     const w = spec.width * SCALE;
-    const h = spec.height * SCALE;
-    const maxPinZ = Math.max(
-        ...spec.inputs.map(p => p.localY),
-        ...spec.outputs.map(p => p.localY),
-        0
-    ) * SCALE;
-    const centerZ = maxPinZ / 2;
+    const minZ = (spec.minY !== undefined ? spec.minY : -15) * SCALE;
+    const maxZ = (spec.maxY !== undefined ? spec.maxY : (spec.height - 15)) * SCALE;
+    const h = Math.max(2.6, maxZ - minZ);
+    const centerZ = (minZ + maxZ) / 2;
 
     const boxGeo = new THREE.BoxGeometry(w, 0.36, h);
     const boxMesh = new THREE.Mesh(boxGeo, MATS.subBlockFill);
@@ -35,29 +52,267 @@ export function buildSubcircuitBlock(comp) {
     group.add(edges);
 
     const theme = getActiveTheme();
-    const title = createTextSprite(comp.name, theme.textPrimary, 26, 0.95);
-    title.position.set(-w / 2, 0.55, centerZ - 0.55);
+    const compact = w < 4.5;
+    const title = createTextSprite(comp.name, theme.textPrimary, compact ? 20 : 26, compact ? 0.65 : 0.95);
+    title.position.set(-w / 2, 0.55, centerZ - (compact ? 0.35 : 0.55));
     title.renderOrder = 4;
     group.add(title);
 
-    const subInfo = createTextSprite(`${stats.totalGates}P · ${stats.totalTransistors}T`, theme.textSecondary, 20, 0.68);
-    subInfo.position.set(-w / 2, 0.55, centerZ + 0.55);
+    const subInfo = createTextSprite(`${stats.totalGates}P · ${stats.totalTransistors}T`, theme.textSecondary, compact ? 16 : 20, compact ? 0.48 : 0.68);
+    subInfo.position.set(-w / 2, 0.55, centerZ + (compact ? 0.40 : 0.55));
     subInfo.renderOrder = 4;
     group.add(subInfo);
 
-    // Pin labels on left (inputs) and right (outputs)
+    // Terminais exatos dos pinos na fronteira do chip
     spec.inputs.forEach((p) => {
-        const lbl = createTextSprite(p.label, theme.textPrimary, 18, 0.55);
-        lbl.position.set(-w + 0.65, 0.55, p.localY * SCALE);
-        lbl.renderOrder = 4;
-        group.add(lbl);
+        const px = p.localX * SCALE;
+        const pz = p.localY * SCALE;
+        addTerminalDot(group, px, pz, 0, 0.085);
+        if (!compact && p.label) {
+            const lbl = createTextSprite(p.label, theme.textPrimary, 18, 0.50);
+            lbl.position.set(px + 0.55, 0.55, pz);
+            lbl.renderOrder = 4;
+            group.add(lbl);
+        }
     });
     spec.outputs.forEach((p) => {
-        const lbl = createTextSprite(p.label, theme.textPrimary, 18, 0.55);
-        lbl.position.set(-0.65, 0.55, p.localY * SCALE);
+        const px = p.localX * SCALE;
+        const pz = p.localY * SCALE;
+        addTerminalDot(group, px, pz, 0, 0.085);
+        if (!compact && p.label) {
+            const lbl = createTextSprite(p.label, theme.textPrimary, 18, 0.50);
+            lbl.position.set(px - 0.55, 0.55, pz);
+            lbl.renderOrder = 4;
+            group.add(lbl);
+        }
+    });
+
+    return group;
+}
+
+/**
+ * Vista Detalhada (Nível 1 de Expansão):
+ * Expande um sub-circuito para mostrar o circuito menor por dentro (portas lógicas + fios)
+ * dentro de uma moldura CAD limpa, devolvendo as posições exatas dos novos terminais
+ * para o renderer.js reencaminhar os cabos do circuito pai sem sobreposições.
+ */
+export function buildExpandedSubcircuitBlock(comp) {
+    const group = new THREE.Group();
+    const subCirc = getCircuitByName(comp.name, comp);
+    const spec = getSubcircuitSpec(subCirc, comp);
+    const stats = computeStats(subCirc);
+    const theme = getActiveTheme();
+
+    if (!subCirc) {
+        return { group: buildSubcircuitBlock(comp), box: null, portMap: [] };
+    }
+
+    // 1. Calcular a caixa envolvente do circuito interior (em unidades Three.js)
+    let inMinX = Infinity, inMaxX = -Infinity, inMinZ = Infinity, inMaxZ = -Infinity;
+    const expandBounds = (x, z) => {
+        if (x < inMinX) inMinX = x;
+        if (x > inMaxX) inMaxX = x;
+        if (z < inMinZ) inMinZ = z;
+        if (z > inMaxZ) inMaxZ = z;
+    };
+
+    (subCirc.wires || []).forEach((w) => {
+        expandBounds(w.from.x * SCALE, w.from.y * SCALE);
+        expandBounds(w.to.x * SCALE, w.to.y * SCALE);
+    });
+    (subCirc.comps || []).forEach((c) => {
+        if (c.name === 'Text') return;
+        const cx = c.loc.x * SCALE;
+        const cz = c.loc.y * SCALE;
+        expandBounds(cx, cz);
+        const info = getGateCMOSInfo(c.name, c.inputs);
+        if (info.isGate) {
+            const gw = getGateTotalWidth(c) * SCALE;
+            expandBounds(cx - gw, cz - 2.2);
+            expandBounds(cx, cz + 2.2);
+        }
+    });
+
+    if (!isFinite(inMinX)) {
+        inMinX = -5; inMaxX = 5; inMinZ = -4; inMaxZ = 4;
+    }
+
+    const innerW = Math.max(8, inMaxX - inMinX);
+    const innerH = Math.max(6, inMaxZ - inMinZ);
+    const innerCx = (inMinX + inMaxX) / 2;
+    const innerCz = (inMinZ + inMaxZ) / 2;
+
+    // Escala confortável para o circuito menor caber limpo no lugar do chip
+    const innerScale = Math.min(0.62, Math.max(0.38, 13.0 / Math.max(innerW, 1)));
+    const padX = 1.6;
+    const padZ = 1.6;
+    const frameW = innerW * innerScale + padX * 2;
+    const frameH = innerH * innerScale + padZ * 2;
+
+    // Centrar a moldura expandida sobre o centro do chip original
+    const origW = spec.width * SCALE;
+    const origMinZ = (spec.minY !== undefined ? spec.minY : -15) * SCALE;
+    const origMaxZ = (spec.maxY !== undefined ? spec.maxY : 15) * SCALE;
+    const origCenterX = -origW / 2;
+    const origCenterZ = (origMinZ + origMaxZ) / 2;
+
+    const xLeft = origCenterX - frameW / 2;
+    const xRight = origCenterX + frameW / 2;
+    const zTop = origCenterZ - frameH / 2;
+    const zBot = origCenterZ + frameH / 2;
+
+    // 2. Fundo e moldura CAD da caixa expandida
+    const planeGeo = new THREE.PlaneGeometry(frameW, frameH);
+    planeGeo.rotateX(-Math.PI / 2);
+    const planeMesh = new THREE.Mesh(planeGeo, MATS.cmosFrameFill);
+    planeMesh.position.set(origCenterX, 0.04, origCenterZ);
+    planeMesh.renderOrder = 2;
+    planeMesh.userData = { kind: 'subcircuit', comp, subCirc, stats };
+    state.clickableGates.push(planeMesh);
+    group.add(planeMesh);
+
+    const borderPts = [
+        new THREE.Vector3(xLeft, 0.06, zTop),
+        new THREE.Vector3(xRight, 0.06, zTop),
+        new THREE.Vector3(xRight, 0.06, zBot),
+        new THREE.Vector3(xLeft, 0.06, zBot),
+        new THREE.Vector3(xLeft, 0.06, zTop)
+    ];
+    const borderLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(borderPts), MATS.cmosFrameBorder);
+    borderLine.renderOrder = 2;
+    group.add(borderLine);
+
+    const headerLbl = createTextSprite(`${comp.name} (${stats.totalGates}P · ${stats.totalTransistors}T)`, theme.textPrimary, 20, 0.62);
+    headerLbl.position.set(origCenterX, 0.45, zTop - 0.42);
+    headerLbl.renderOrder = 4;
+    group.add(headerLbl);
+
+    // 3. Grupo interior escalado com portas lógicas e fios do sub-circuito
+    const innerGroup = new THREE.Group();
+    innerGroup.scale.set(innerScale, innerScale, innerScale);
+    innerGroup.position.set(
+        origCenterX - innerCx * innerScale,
+        0.06,
+        origCenterZ - innerCz * innerScale
+    );
+    group.add(innerGroup);
+
+    const subPrefix = `root/${comp.id}`;
+
+    // Helper para ler valor elétrico real de um ponto dentro do sub-circuito no simulador
+    const getInnerVal = (pt) => {
+        if (!state.simulator || !state.isInteractive) return 0;
+        const net = state.simulator.find(state.simulator.key(subPrefix, pt));
+        return state.simulator.getNetValue(net);
+    };
+
+    // Fios interiores do sub-circuito
+    (subCirc.wires || []).forEach((w) => {
+        const val = getInnerVal(w.from);
+        const p1 = { x: w.from.x * SCALE, z: w.from.y * SCALE };
+        const p2 = { x: w.to.x * SCALE, z: w.to.y * SCALE };
+        const seg = createWireSegment(p1, p2, getSignalRadius(val, 0.09), getSignalMat(val), 0.08, 3);
+        if (seg) innerGroup.add(seg);
+    });
+
+    // Portas interiores do sub-circuito (em modo Simples: AND, OR, NOT, etc.)
+    (subCirc.comps || []).forEach((c) => {
+        if (c.name === 'Pin' || c.name === 'Clock' || c.name === 'Text') return;
+        const info = getGateCMOSInfo(c.name, c.inputs);
+        if (info.isGate) {
+            const gObj = buildSimpleGate(c, `${subPrefix}/${c.id}`);
+            gObj.position.set(c.loc.x * SCALE, 0.06, c.loc.y * SCALE);
+            gObj.rotation.y = getFacingRotationY(c.facing);
+            innerGroup.add(gObj);
+        }
+    });
+
+    // 4. Ligar pinos internos às arestas esquerda (entradas) e direita (saídas) da moldura
+    //    e registar o mapeamento (pino original -> novo terminal expandido) para o circuito pai
+    const portMap = [];
+
+    spec.inputs.forEach((p, idx) => {
+        const innerPinX = origCenterX + (p.comp.loc.x * SCALE - innerCx) * innerScale;
+        const innerPinZ = origCenterZ + (p.comp.loc.y * SCALE - innerCz) * innerScale;
+        const val = getInnerVal(p.comp.loc);
+
+        // Traço interno da aresta esquerda da moldura até ao ponto onde o pino interno começava
+        addPolyline(group, [{ x: xLeft, z: innerPinZ }, { x: innerPinX, z: innerPinZ }], val, 0.048, 0.10, 3);
+        addTerminalDot(group, xLeft, innerPinZ, val, 0.095);
+
+        const lbl = createTextSprite(p.label || `I${idx}`, theme.textPrimary, 18, 0.48);
+        lbl.position.set(xLeft - 0.42, 0.35, innerPinZ);
         lbl.renderOrder = 4;
         group.add(lbl);
+
+        portMap.push({
+            side: 'in',
+            origLocal: { x: p.localX * SCALE, z: p.localY * SCALE },
+            newLocal: { x: xLeft, z: innerPinZ }
+        });
     });
+
+    spec.outputs.forEach((p, idx) => {
+        const innerPinX = origCenterX + (p.comp.loc.x * SCALE - innerCx) * innerScale;
+        const innerPinZ = origCenterZ + (p.comp.loc.y * SCALE - innerCz) * innerScale;
+        const val = getInnerVal(p.comp.loc);
+
+        // Traço interno do pino de saída interior até à aresta direita da moldura
+        addPolyline(group, [{ x: innerPinX, z: innerPinZ }, { x: xRight, z: innerPinZ }], val, 0.048, 0.10, 3);
+        addTerminalDot(group, xRight, innerPinZ, val, 0.095);
+
+        const lbl = createTextSprite(p.label || `O${idx}`, theme.textPrimary, 18, 0.48);
+        lbl.position.set(xRight + 0.42, 0.35, innerPinZ);
+        lbl.renderOrder = 4;
+        group.add(lbl);
+
+        portMap.push({
+            side: 'out',
+            origLocal: { x: p.localX * SCALE, z: p.localY * SCALE },
+            newLocal: { x: xRight, z: innerPinZ }
+        });
+    });
+
+    return {
+        group,
+        localBox: { minX: xLeft, maxX: xRight, minZ: zTop, maxZ: zBot },
+        portMap
+    };
+}
+
+
+/**
+ * Bloco de aviso visual quando um circuito referencia uma biblioteca externa (.circ)
+ * que ainda não foi carregada no navegador.
+ */
+export function buildMissingLibBlock(comp) {
+    const group = new THREE.Group();
+    const theme = getActiveTheme();
+    const w = 4.6;
+    const h = 3.2;
+
+    const boxGeo = new THREE.BoxGeometry(w, 0.32, h);
+    const boxMesh = new THREE.Mesh(boxGeo, MATS.subBlockFill);
+    boxMesh.position.set(-w / 2, 0.16, 0);
+    boxMesh.renderOrder = 2;
+    boxMesh.userData = { kind: 'missingLib', comp };
+    state.clickableGates.push(boxMesh);
+    group.add(boxMesh);
+
+    const edges = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), MATS.pinBorderHi);
+    edges.position.copy(boxMesh.position);
+    edges.renderOrder = 2;
+    group.add(edges);
+
+    const warnTitle = createTextSprite('Lib em falta', theme.textHigh, 20, 0.62);
+    warnTitle.position.set(-w / 2, 0.55, -0.55);
+    warnTitle.renderOrder = 4;
+    group.add(warnTitle);
+
+    const fileLbl = createTextSprite(comp.externalLibFile || comp.name, theme.textPrimary, 16, 0.48);
+    fileLbl.position.set(-w / 2, 0.55, 0.45);
+    fileLbl.renderOrder = 4;
+    group.add(fileLbl);
 
     return group;
 }

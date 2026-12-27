@@ -67,3 +67,7 @@ Já que vais ter os dois modos nas definições, podes mostrar um indicador simp
 - # Adicionar 2:
  Adicionar dados num dos cantos da tela (canto inferior esquerdo por exemplo), métricas como (energia gasta se for RTL
  por exemplo), e mais 2 ou 3 dados assim, importantes
+
+- # Adicionar 3:
+ Fazer uma pequena sequência tipo gif ou passagem de slides para mostrar o que acontece dentro dos transistores tipo n e
+ tipo p. Mostrando o movimento dos eletrões e como o caminho se forma.

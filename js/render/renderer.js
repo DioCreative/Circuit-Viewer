@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
-import { isSubcircuitComp, getGateCMOSInfo, getGateTotalWidth, getGateInputOffsets, getFacingRotationY } from '../core/gateMetadata.js';
+import { isSubcircuitComp, isMissingExternalSubcircuit, getGateCMOSInfo, getGateTotalWidth, getGateInputOffsets, getFacingRotationY } from '../core/gateMetadata.js';
 import { MATS, getSignalMat, getSignalRadius } from './materials.js';
 import { createWireSegment } from './primitives.js';
 import { buildSimpleGate } from './simpleView.js';
 import { buildDetailedCMOSGate, getDetailedGateBoxHeight } from './cmosView.js';
-import { buildSubcircuitBlock, buildPinOrAux } from './blocks.js';
+import { buildSubcircuitBlock, buildExpandedSubcircuitBlock, buildMissingLibBlock, buildPinOrAux } from './blocks.js';
 import { renderCompleteView } from './completeLayout.js';
 import { fitCameraToCircuit } from './scene.js';
 import { computeStats, updateStatsUI } from '../ui/stats.js';
@@ -135,7 +135,93 @@ export function renderActiveCircuit(autoFit = false) {
             if (autoFit) fitCameraToCircuit(true);
         });
     } else {
-        // 1. Render External Wires + Junctions on Layer 1 (y = 0.01, renderOrder = 1)
+        // 1. Pré-calcular caixas CMOS e sub-circuitos expandidos na Vista Detalhada
+        const detailedBoxes = [];
+        const expandedSubMap = new Map();
+        const portRedirects = []; // { origX, origZ, newX, newZ, side }
+
+        const toWorldFromComp = (comp, localPt) => {
+            const rot = getFacingRotationY(comp.facing);
+            const cos = Math.cos(rot), sin = Math.sin(rot);
+            return {
+                x: comp.loc.x * SCALE + localPt.x * cos + localPt.z * sin,
+                z: comp.loc.y * SCALE - localPt.x * sin + localPt.z * cos
+            };
+        };
+
+        if (state.currentViewMode === 'detailed') {
+            circuit.comps.forEach((comp) => {
+                if (isSubcircuitComp(comp)) {
+                    const expanded = buildExpandedSubcircuitBlock(comp);
+                    expandedSubMap.set(comp.id, expanded);
+                    if (expanded.localBox) {
+                        const c1 = toWorldFromComp(comp, { x: expanded.localBox.minX, z: expanded.localBox.minZ });
+                        const c2 = toWorldFromComp(comp, { x: expanded.localBox.maxX, z: expanded.localBox.maxZ });
+                        detailedBoxes.push({
+                            minX: Math.min(c1.x, c2.x),
+                            maxX: Math.max(c1.x, c2.x),
+                            minZ: Math.min(c1.z, c2.z),
+                            maxZ: Math.max(c1.z, c2.z)
+                        });
+                    }
+                    (expanded.portMap || []).forEach((pm) => {
+                        const origW = toWorldFromComp(comp, pm.origLocal);
+                        const newW = toWorldFromComp(comp, pm.newLocal);
+                        portRedirects.push({
+                            origX: origW.x,
+                            origZ: origW.z,
+                            newX: newW.x,
+                            newZ: newW.z,
+                            side: pm.side
+                        });
+                    });
+                } else if (getGateCMOSInfo(comp.name, comp.inputs).isGate) {
+                    const offs = getGateInputOffsets(comp).map(o => o * SCALE);
+                    detailedBoxes.push(getDetailedGateWorldBox(comp, offs));
+                }
+            });
+        }
+
+        const findRedirect = (pt) => {
+            for (const r of portRedirects) {
+                if (Math.hypot(pt.x - r.origX, pt.z - r.origZ) <= 0.25) return r;
+            }
+            return null;
+        };
+
+        // Deslocamento automático de pinos externos caso fiquem sobrepostos por um sub-circuito expandido
+        const compShiftMap = new Map();
+        if (state.currentViewMode === 'detailed' && expandedSubMap.size > 0) {
+            circuit.comps.forEach((comp) => {
+                if (isSubcircuitComp(comp)) return;
+                const wx = comp.loc.x * SCALE;
+                const wz = comp.loc.y * SCALE;
+                let shiftX = 0;
+                detailedBoxes.forEach((b) => {
+                    if (wz >= b.minZ - 2.0 && wz <= b.maxZ + 2.0) {
+                        if (wx >= b.minX - 2.2 && wx <= (b.minX + b.maxX) / 2) {
+                            shiftX = Math.min(shiftX, (b.minX - 3.6) - wx);
+                        } else if (wx > (b.minX + b.maxX) / 2 && wx <= b.maxX + 2.2) {
+                            shiftX = Math.max(shiftX, (b.maxX + 3.6) - wx);
+                        }
+                    }
+                });
+                if (Math.abs(shiftX) > 0.01) compShiftMap.set(comp.id, { dx: shiftX, dz: 0 });
+            });
+        }
+
+        const getPointShift = (pt) => {
+            for (const comp of circuit.comps) {
+                const sh = compShiftMap.get(comp.id);
+                if (!sh) continue;
+                if (Math.hypot(pt.x - comp.loc.x * SCALE, pt.z - comp.loc.y * SCALE) <= 0.2) {
+                    return sh;
+                }
+            }
+            return { dx: 0, dz: 0 };
+        };
+
+        // 2. Render External Wires + Junctions on Layer 1 (y = 0.01, renderOrder = 1)
         const pointInfo = new Map();
         const addPt = (p, val) => {
             const k = `${p.x},${p.y}`;
@@ -145,24 +231,85 @@ export function renderActiveCircuit(autoFit = false) {
             pointInfo.set(k, curr);
         };
 
-        // Pré-calcular caixas CMOS na Vista Detalhada usando a fundação comum (getGateInputOffsets)
-        const detailedBoxes = [];
-        if (state.currentViewMode === 'detailed') {
+        // Se estivermos na Vista Detalhada com sub-circuitos expandidos, ligar os pinos/portas
+        // externos diretamente aos novos terminais da moldura expandida (por rede elétrica),
+        // evitando que os fios antigos fiquem desalinhados ou escondidos debaixo da moldura.
+        const handledNets = new Set();
+        if (state.currentViewMode === 'detailed' && expandedSubMap.size > 0 && state.simulator) {
+            const subPortNets = new Map(); // net -> [{ x, z, side }]
+            portRedirects.forEach((r) => {
+                const origLogisimPt = { x: Math.round(r.origX / SCALE), y: Math.round(r.origZ / SCALE) };
+                const net = state.simulator.find(state.simulator.key('root', origLogisimPt));
+                if (!subPortNets.has(net)) subPortNets.set(net, []);
+                subPortNets.get(net).push(r);
+            });
+
+            // Encontrar componentes externos ligados a essas redes
+            const extPinNets = new Map(); // net -> [{ x, z, comp }]
             circuit.comps.forEach((comp) => {
-                if (!isSubcircuitComp(comp) && getGateCMOSInfo(comp.name, comp.inputs).isGate) {
-                    const offs = getGateInputOffsets(comp).map(o => o * SCALE);
-                    detailedBoxes.push(getDetailedGateWorldBox(comp, offs));
+                if (isSubcircuitComp(comp) || comp.name === 'Text') return;
+                const sh = compShiftMap.get(comp.id) || { dx: 0, dz: 0 };
+                const net = state.simulator.find(state.simulator.key('root', comp.loc));
+                if (subPortNets.has(net)) {
+                    if (!extPinNets.has(net)) extPinNets.set(net, []);
+                    extPinNets.get(net).push({
+                        x: comp.loc.x * SCALE + sh.dx,
+                        z: comp.loc.y * SCALE + sh.dz,
+                        comp
+                    });
                 }
+            });
+
+            subPortNets.forEach((ports, net) => {
+                const extPts = extPinNets.get(net);
+                if (!extPts || extPts.length === 0) return;
+                handledNets.add(net);
+                const val = state.simulator.getNetValue(net);
+
+                extPts.forEach((ep) => {
+                    ports.forEach((rp) => {
+                        const pStart = { x: ep.x, z: ep.z };
+                        const pEnd = { x: rp.newX, z: rp.newZ };
+                        let pts;
+                        if (Math.abs(pStart.z - pEnd.z) < 0.05) {
+                            pts = [pStart, pEnd];
+                        } else {
+                            const midX = (pStart.x + pEnd.x) / 2;
+                            pts = [pStart, { x: midX, z: pStart.z }, { x: midX, z: pEnd.z }, pEnd];
+                        }
+                        for (let i = 0; i < pts.length - 1; i++) {
+                            const seg = createWireSegment(
+                                pts[i],
+                                pts[i + 1],
+                                getSignalRadius(val, 0.085),
+                                getSignalMat(val),
+                                0.01,
+                                1
+                            );
+                            if (seg) {
+                                seg.userData = { kind: 'wire', wire: null, val };
+                                state.clickableWires.push(seg);
+                                state.circuitGroup.add(seg);
+                            }
+                        }
+                    });
+                });
             });
         }
 
         circuit.wires.forEach((w) => {
             const val = state.simulator ? state.simulator.getWireValue(w) : 0;
+            if (handledNets.size > 0 && state.simulator) {
+                const wNet = state.simulator.find(state.simulator.key('root', w.from));
+                if (handledNets.has(wNet)) return;
+            }
             addPt(w.from, val);
             addPt(w.to, val);
+
             const p1 = { x: w.from.x * SCALE, z: w.from.y * SCALE };
             const p2 = { x: w.to.x * SCALE, z: w.to.y * SCALE };
             const pts = state.currentViewMode === 'detailed' ? detourWireAroundBoxes(p1, p2, detailedBoxes) : [p1, p2];
+
             for (let i = 0; i < pts.length - 1; i++) {
                 const seg = createWireSegment(
                     pts[i],
@@ -182,38 +329,47 @@ export function renderActiveCircuit(autoFit = false) {
 
         pointInfo.forEach((info) => {
             if (info.count >= 3) {
+                const rawPt = { x: info.p.x * SCALE, z: info.p.y * SCALE };
+                if (findRedirect(rawPt)) return;
                 const jMesh = new THREE.Mesh(
                     new THREE.SphereGeometry(getSignalRadius(info.val, 0.19), 12, 12),
                     getSignalMat(info.val)
                 );
-                jMesh.position.set(info.p.x * SCALE, 0.02, info.p.y * SCALE);
+                jMesh.position.set(rawPt.x, 0.02, rawPt.z);
                 jMesh.renderOrder = 1;
                 state.circuitGroup.add(jMesh);
             }
         });
 
-        // 2. Render Components
+        // 3. Render Components
         circuit.comps.forEach((comp) => {
             let compObj;
-            if (isSubcircuitComp(comp)) {
-                compObj = buildSubcircuitBlock(comp);
+            if (isMissingExternalSubcircuit(comp)) {
+                compObj = buildMissingLibBlock(comp);
+            } else if (isSubcircuitComp(comp)) {
+                compObj = state.currentViewMode === 'detailed' && expandedSubMap.has(comp.id)
+                    ? expandedSubMap.get(comp.id).group
+                    : buildSubcircuitBlock(comp);
             } else {
                 const info = getGateCMOSInfo(comp.name, comp.inputs);
                 compObj = info.isGate
                     ? (state.currentViewMode === 'simple' ? buildSimpleGate(comp) : buildDetailedCMOSGate(comp))
                     : buildPinOrAux(comp);
-                // Centrar o circuito em (0, 0) para coincidir exatamente com a Vista Completa
-                const box = new THREE.Box3().setFromObject(state.circuitGroup);
-                if (!box.isEmpty()) {
-                    const center = new THREE.Vector3();
-                    box.getCenter(center);
-                    state.circuitGroup.position.set(-center.x, 0, -center.z);
-                }
             }
-            compObj.position.set(comp.loc.x * SCALE, 0, comp.loc.y * SCALE);
+            const sh = compShiftMap.get(comp.id) || { dx: 0, dz: 0 };
+            compObj.position.set(comp.loc.x * SCALE + sh.dx, 0, comp.loc.y * SCALE + sh.dz);
             compObj.rotation.y = getFacingRotationY(comp.facing);
             state.circuitGroup.add(compObj);
         });
+
+        // Centrar o circuito em (0, 0) para coincidir com a Vista Completa
+        const box = new THREE.Box3().setFromObject(state.circuitGroup);
+        if (!box.isEmpty()) {
+            const center = new THREE.Vector3();
+            box.getCenter(center);
+            state.circuitGroup.position.set(-center.x, 0, -center.z);
+            state.circuitGroup.updateMatrixWorld(true);
+        }
     }
 
     state.scene.add(state.circuitGroup);

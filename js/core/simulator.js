@@ -82,8 +82,8 @@ export class CircuitSimulator {
                     this.find(this.key(prefix, pt));
                 });
             } else if (isSubcircuitComp(comp)) {
-                const subCirc = getCircuitByName(comp.name);
-                const spec = getSubcircuitSpec(subCirc);
+                const subCirc = getCircuitByName(comp.name, comp);
+                const spec = getSubcircuitSpec(subCirc, comp);
                 spec.inputs.forEach((pin) => {
                     const pt = localToWorldLogisim(comp.loc, comp.facing, pin.localX, pin.localY);
                     allPoints.push(pt);
@@ -120,8 +120,8 @@ export class CircuitSimulator {
             const info = getGateCMOSInfo(comp.name, comp.inputs);
 
             if (isSubcircuitComp(comp)) {
-                const subCirc = getCircuitByName(comp.name);
-                const spec = getSubcircuitSpec(subCirc);
+                const subCirc = getCircuitByName(comp.name, comp);
+                const spec = getSubcircuitSpec(subCirc, comp);
                 const cnt = (subCounter.get(comp.name) || 0) + 1;
                 subCounter.set(comp.name, cnt);
                 const instLabel = `${comp.name} #${cnt}`;
