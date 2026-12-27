@@ -89,7 +89,7 @@ export function setViewMode(mode) {
         subModeWrap.classList.remove('inline-flex');
     }
 
-    renderActiveCircuit(mode === 'complete');
+    renderActiveCircuit(false);
 }
 
 export function setCompleteSubMode(subMode) {
@@ -211,6 +211,10 @@ export function bindUI() {
             ? 'cad-btn px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap'
             : 'cad-btn-active px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap';
         updateTimingDockLayout();
+        
+        setTimeout(() => {
+            fitCameraToCircuit(state.camera.isOrthographicCamera);
+        }, 300);
     };
     toggleBtn.addEventListener('click', toggleSidebar);
     document.getElementById('btn-close-sidebar').addEventListener('click', toggleSidebar);

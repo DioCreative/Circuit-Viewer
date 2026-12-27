@@ -38,20 +38,20 @@ export function buildSubcircuitBlock(comp) {
     title.renderOrder = 4;
     group.add(title);
 
-    const subInfo = createTextSprite(`${stats.totalGates}P · ${stats.totalTransistors}T`, '#6b7280', 20, 0.68);
+    const subInfo = createTextSprite(`${stats.totalGates}P · ${stats.totalTransistors}T`, '#1f2937', 20, 0.68);
     subInfo.position.set(-w / 2, 0.55, centerZ + 0.55);
     subInfo.renderOrder = 4;
     group.add(subInfo);
 
     // Pin labels on left (inputs) and right (outputs)
     spec.inputs.forEach((p) => {
-        const lbl = createTextSprite(p.label, '#374151', 18, 0.55);
+        const lbl = createTextSprite(p.label, '#111827', 18, 0.55);
         lbl.position.set(-w + 0.65, 0.55, p.localY * SCALE);
         lbl.renderOrder = 4;
         group.add(lbl);
     });
     spec.outputs.forEach((p) => {
-        const lbl = createTextSprite(p.label, '#374151', 18, 0.55);
+        const lbl = createTextSprite(p.label, '#111827', 18, 0.55);
         lbl.position.set(-0.65, 0.55, p.localY * SCALE);
         lbl.renderOrder = 4;
         group.add(lbl);
@@ -62,6 +62,19 @@ export function buildSubcircuitBlock(comp) {
 
 export function buildPinOrAux(comp, overrideVal = null) {
     const group = new THREE.Group();
+
+    // Objetos de anotação de texto do Logisim (ex: "A^B", "A^B^C") -> apenas texto, sem botão
+    if (comp.name === 'Text') {
+        const textVal = (comp.attrs && comp.attrs.text) || comp.label || '';
+        if (textVal) {
+            const txtColor = state.isDarkRender ? '#ffffff' : '#111827';
+            const sprite = createTextSprite(textVal, txtColor, 32, 1.05);
+            sprite.position.set(0, 0.35, 0);
+            sprite.renderOrder = 4;
+            group.add(sprite);
+        }
+        return group;
+    }
     const isOut = comp.isOutput;
     const isInput = (comp.name === 'Pin' && !isOut) || comp.name === 'Clock';
     const val = overrideVal !== null ? overrideVal : (state.simulator ? state.simulator.getPointValue(comp.loc) : 0);

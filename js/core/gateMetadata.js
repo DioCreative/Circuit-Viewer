@@ -10,7 +10,7 @@ export function isSubcircuitComp(comp) {
         return !!getCircuitByName(comp.name);
     }
     const info = getGateCMOSInfo(comp.name, comp.inputs);
-    if (info.isGate || ['Pin', 'Clock', 'Constant', 'LED', 'Probe', 'Tunnel'].includes(comp.name)) return false;
+    if (info.isGate || ['Pin', 'Clock', 'Constant', 'LED', 'Probe', 'Tunnel', 'Text'].includes(comp.name)) return false;
     return !!getCircuitByName(comp.name);
 }
 
@@ -92,6 +92,9 @@ export function getGateCMOSInfo(name, inputs = 2) {
 }
 
 export function getGateInputOffsets(comp) {
+    if (comp.resolvedInputOffsets && comp.resolvedInputOffsets.length > 0) {
+        return comp.resolvedInputOffsets;
+    }
     if (comp.name === 'NOT Gate' || comp.name === 'Buffer') return [0];
     const n = comp.inputs || 2;
     const size = comp.size || 50;
@@ -110,6 +113,9 @@ export function getGateInputOffsets(comp) {
 }
 
 export function getGateTotalWidth(comp) {
+    if (typeof comp.resolvedTotalWidth === 'number') {
+        return comp.resolvedTotalWidth;
+    }
     const s = comp.size || 50;
     switch (comp.name) {
         case 'NOT Gate': return s;
@@ -134,6 +140,18 @@ export function localToWorldLogisim(loc, facing, lx, ly) {
     }
 }
 
+export function worldToLocalLogisim(loc, facing, pt) {
+    const dx = pt.x - loc.x;
+    const dy = pt.y - loc.y;
+    switch (facing) {
+        case 'west':  return { lx: -dx, ly: -dy };
+        case 'north': return { lx: -dy, ly: dx };
+        case 'south': return { lx: dy, ly: -dx };
+        case 'east':
+        default:      return { lx: dx, ly: dy };
+    }
+}
+
 export function getFacingRotationY(facing) {
     switch (facing) {
         case 'north': return Math.PI / 2;
@@ -142,4 +160,132 @@ export function getFacingRotationY(facing) {
         case 'east':
         default:      return 0;
     }
+}
+
+/**
+ * FUNDAÇÃO COMUM (Single Source of Truth):
+ * Analisa os fios e componentes reais de um circuito Logisim para determinar,
+ * para cada porta lógica, os offsets exatos das entradas efetivamente ligadas
+ * e a largura real da porta.
+ *
+ * Resolve automaticamente:
+ * - Portas do Logisim 2.7.1 criadas com 5 entradas por defeito mas apenas 2 fios ligados
+ *   em quaisquer posições (ex: -10/+10, -20/-10, -20/+20, etc.)
+ * - Diferenças de tamanho (narrow=30, medium=50, wide=70) entre Logisim 2.7.1 e Logisim-evolution
+ * - Sincronização 100% idêntica entre CircuitSimulator, Vista Detalhada (CMOS) e Vista Completa.
+ */
+export function resolveCircuitGates(circuit) {
+    if (!circuit || !circuit.comps) return;
+    const wires = circuit.wires || [];
+    const comps = circuit.comps || [];
+
+    comps.forEach((comp) => {
+        const info = getGateCMOSInfo(comp.name, comp.inputs);
+        if (!info.isGate) return;
+
+        // Reset before resolving
+        delete comp.resolvedInputOffsets;
+        delete comp.resolvedTotalWidth;
+
+        const baseW = getGateTotalWidth(comp);
+        if (comp.name === 'NOT Gate' || comp.name === 'Buffer') {
+            // Verificar se existe fio ligado a -baseW ou -baseW±10 (ex: NOT size 20 vs 30)
+            const candidateWs = [baseW, baseW - 10, baseW + 10].filter(w => w >= 10);
+            for (const wCand of candidateWs) {
+                const hit = wires.some((w) => {
+                    const pA = worldToLocalLogisim(comp.loc, comp.facing, w.from);
+                    const pB = worldToLocalLogisim(comp.loc, comp.facing, w.to);
+                    return (Math.abs(pA.lx + wCand) <= 2 && Math.abs(pA.ly) <= 2) ||
+                           (Math.abs(pB.lx + wCand) <= 2 && Math.abs(pB.ly) <= 2);
+                });
+                if (hit) {
+                    comp.resolvedTotalWidth = wCand;
+                    break;
+                }
+            }
+            comp.resolvedInputOffsets = [0];
+            comp.inputs = 1;
+            return;
+        }
+
+        const halfGateH = Math.max((comp.size || 50) / 2, (comp.inputs || 2) * 5) + 2;
+
+        // Função auxiliar para procurar ligações reais numa dada largura candidata
+        const findConnectionsAtWidth = (wCand) => {
+            const horizHits = [];
+            const fallbackHits = [];
+
+            const addUnique = (arr, yVal) => {
+                const rounded = Math.round(yVal);
+                if (!arr.some(v => Math.abs(v - rounded) <= 2)) {
+                    arr.push(rounded);
+                }
+            };
+
+            wires.forEach((w) => {
+                const pA = worldToLocalLogisim(comp.loc, comp.facing, w.from);
+                const pB = worldToLocalLogisim(comp.loc, comp.facing, w.to);
+
+                // 1) Fios horizontais que chegam pela esquerda exatamente à aresta -wCand
+                [[pA, pB], [pB, pA]].forEach(([pt, other]) => {
+                    const onLeftEdge = Math.abs(pt.lx + wCand) <= 2;
+                    const withinHeight = Math.abs(pt.ly) <= halfGateH;
+                    const fromLeft = other.lx < pt.lx - 1 && Math.abs(other.ly - pt.ly) <= 2;
+                    if (onLeftEdge && withinHeight && fromLeft) {
+                        addUnique(horizHits, pt.ly);
+                    } else if (onLeftEdge && withinHeight && Math.abs(other.lx - pt.lx) <= 2) {
+                        // Fio vertical que termina exatamente num pino da aresta esquerda
+                        addUnique(fallbackHits, pt.ly);
+                    }
+                });
+
+                // 2) Fio vertical contínuo que passa por cima da aresta esquerda (ex: curto-circuito entre entradas)
+                // Apenas consideramos pontos da grelha de 10 em 10 se não houver fios horizontais suficientes
+            });
+
+            // 3) Outros componentes ligados diretamente sem fio (ex: Pin ou outra porta encostada à entrada)
+            comps.forEach((other) => {
+                if (other.id === comp.id || other.name === 'Text') return;
+                const pt = worldToLocalLogisim(comp.loc, comp.facing, other.loc);
+                if (Math.abs(pt.lx + wCand) <= 2 && Math.abs(pt.ly) <= halfGateH) {
+                    addUnique(horizHits, pt.ly);
+                }
+            });
+
+            const combined = [...horizHits];
+            fallbackHits.forEach(y => addUnique(combined, y));
+            combined.sort((a, b) => a - b);
+            return combined;
+        };
+
+        // Tentar primeiro a largura padrão do Logisim; se não encontrar nada, testar ±10
+        let chosenW = baseW;
+        let detected = findConnectionsAtWidth(baseW);
+        if (detected.length === 0) {
+            for (const altW of [baseW - 10, baseW + 10]) {
+                if (altW < 20) continue;
+                const altDetected = findConnectionsAtWidth(altW);
+                if (altDetected.length > 0) {
+                    chosenW = altW;
+                    detected = altDetected;
+                    break;
+                }
+            }
+        }
+
+        comp.resolvedTotalWidth = chosenW;
+
+        if (detected.length >= 2) {
+            // Encontrámos as entradas reais efetivamente ligadas no ficheiro .circ!
+            comp.resolvedInputOffsets = detected;
+            comp.inputs = detected.length;
+        } else if (detected.length === 1) {
+            // Apenas 1 fio ligado numa porta multi-entrada: manter esse pino real + 1 pino simétrico
+            const y0 = detected[0];
+            const y1 = y0 === 0 ? 20 : -y0;
+            comp.resolvedInputOffsets = [y0, y1].sort((a, b) => a - b);
+            comp.inputs = 2;
+        }
+        // Se detected.length === 0 (porta isolada sem fios), mantém o comportamento por defeito de getGateInputOffsets
+    });
 }

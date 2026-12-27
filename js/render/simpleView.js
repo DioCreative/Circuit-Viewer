@@ -78,7 +78,7 @@ export function buildSimpleGate(comp, gateFullId = null) {
     }
 
     const shortName = comp.name.replace(' Gate', '');
-    const shortNameColor = isSwitching ? '#dc2626' : (state.isDarkRender ? '#111827' : '#4b5563');
+    const shortNameColor = isSwitching ? '#dc2626' : '#111827';
     const lbl = createTextSprite(shortName, shortNameColor, 24, 0.85);
     lbl.position.set(bodyEndX - s * 0.48, 0.55, 0);
     group.add(lbl);

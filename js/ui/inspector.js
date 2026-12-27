@@ -7,6 +7,125 @@ import { recordTimingSample } from './timingDiagram.js';
 import { renderTruthTable } from './truthTable.js';
 import { setViewMode } from './controls.js';
 
+
+function buildGateSymbolSVG(name) {
+    const stroke = '#111827';
+    const fill = '#ffffff';
+    let body = '';
+    if (name === 'NOT Gate') {
+        body = `
+            <line x1="12" y1="32" x2="36" y2="32" stroke="${stroke}" stroke-width="2"/>
+            <polygon points="36,16 36,48 68,32" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+            <circle cx="73" cy="32" r="4.5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+            <line x1="77.5" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
+            <text x="6" y="35" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+        `;
+    } else if (name === 'Buffer') {
+        body = `
+            <line x1="12" y1="32" x2="36" y2="32" stroke="${stroke}" stroke-width="2"/>
+            <polygon points="36,16 36,48 72,32" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+            <line x1="72" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
+            <text x="6" y="35" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+        `;
+    } else if (name === 'AND Gate' || name === 'NAND Gate') {
+        const hasBubble = name === 'NAND Gate';
+        const outStart = hasBubble ? 83 : 74;
+        const bubble = hasBubble ? `<circle cx="78.5" cy="32" r="4.5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` : '';
+        body = `
+            <line x1="12" y1="22" x2="34" y2="22" stroke="${stroke}" stroke-width="2"/>
+            <line x1="12" y1="42" x2="34" y2="42" stroke="${stroke}" stroke-width="2"/>
+            <path d="M34,14 L56,14 A18,18 0 0,1 56,50 L34,50 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+            ${bubble}
+            <line x1="${outStart}" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
+            <text x="4" y="25" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
+            <text x="4" y="45" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">B</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+        `;
+    } else if (['OR Gate', 'NOR Gate', 'XOR Gate', 'XNOR Gate'].includes(name)) {
+        const hasBubble = name === 'NOR Gate' || name === 'XNOR Gate';
+        const isXor = name === 'XOR Gate' || name === 'XNOR Gate';
+        const outStart = hasBubble ? 85 : 76;
+        const bubble = hasBubble ? `<circle cx="80.5" cy="32" r="4.5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>` : '';
+        const xorArc = isXor ? `<path d="M27,14 Q36,32 27,50" fill="none" stroke="${stroke}" stroke-width="2"/>` : '';
+        body = `
+            <line x1="12" y1="22" x2="${isXor ? 30 : 36}" y2="22" stroke="${stroke}" stroke-width="2"/>
+            <line x1="12" y1="42" x2="${isXor ? 30 : 36}" y2="42" stroke="${stroke}" stroke-width="2"/>
+            ${xorArc}
+            <path d="M33,14 Q57,14 76,32 Q57,50 33,50 Q42,32 33,14 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+            ${bubble}
+            <line x1="${outStart}" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
+            <text x="4" y="25" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
+            <text x="4" y="45" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">B</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+        `;
+    }
+    return `<svg viewBox="0 0 120 64" class="w-full h-14">${body}</svg>`;
+}
+
+function buildVennDiagramSVG(name) {
+    const hi = '#22d3ee';   // Região verdadeira (saída = 1)
+    const lo = '#f3f4f6';   // Região falsa (saída = 0)
+    const stroke = '#111827';
+    const uid = 'v_' + name.replace(/[^a-zA-Z0-9]/g, '');
+
+    if (name === 'NOT Gate' || name === 'Buffer') {
+        const bg = name === 'NOT Gate' ? hi : lo;
+        const inner = name === 'NOT Gate' ? lo : hi;
+        return `
+            <svg viewBox="0 0 120 64" class="w-full h-14 rounded border border-gray-200">
+                <rect x="0" y="0" width="120" height="64" fill="${bg}"/>
+                <circle cx="60" cy="32" r="21" fill="${inner}" stroke="${stroke}" stroke-width="1.8"/>
+                <text x="60" y="35" text-anchor="middle" font-size="10" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">A</text>
+            </svg>
+        `;
+    }
+
+    // 2-input Venn Diagram (A = left circle cx=46, B = right circle cx=74, r=21)
+    let bg = lo, leftFill = lo, rightFill = lo, interFill = lo;
+    switch (name) {
+        case 'AND Gate':  interFill = hi; break;
+        case 'NAND Gate': bg = hi; leftFill = hi; rightFill = hi; interFill = lo; break;
+        case 'OR Gate':   leftFill = hi; rightFill = hi; interFill = hi; break;
+        case 'NOR Gate':  bg = hi; leftFill = lo; rightFill = lo; interFill = lo; break;
+        case 'XOR Gate':  leftFill = hi; rightFill = hi; interFill = lo; break;
+        case 'XNOR Gate': bg = hi; leftFill = lo; rightFill = lo; interFill = hi; break;
+        default: break;
+    }
+
+    return `
+        <svg viewBox="0 0 120 64" class="w-full h-14 rounded border border-gray-200">
+            <defs>
+                <clipPath id="${uid}_clipA"><circle cx="46" cy="32" r="21"/></clipPath>
+            </defs>
+            <rect x="0" y="0" width="120" height="64" fill="${bg}"/>
+            <circle cx="46" cy="32" r="21" fill="${leftFill}"/>
+            <circle cx="74" cy="32" r="21" fill="${rightFill}"/>
+            <circle cx="74" cy="32" r="21" fill="${interFill}" clip-path="url(#${uid}_clipA)"/>
+            <circle cx="46" cy="32" r="21" fill="none" stroke="${stroke}" stroke-width="1.6"/>
+            <circle cx="74" cy="32" r="21" fill="none" stroke="${stroke}" stroke-width="1.6"/>
+            <text x="38" y="35" text-anchor="middle" font-size="9.5" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">A</text>
+            <text x="82" y="35" text-anchor="middle" font-size="9.5" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">B</text>
+        </svg>
+    `;
+}
+
+function buildGateVisualHTML(gateName) {
+    return `
+        <div class="col-span-3 grid grid-cols-2 gap-2 mt-1.5 text-left">
+            <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                <div class="text-[9px] uppercase tracking-wider text-gray-500 font-semibold mb-1 text-center">Símbolo da Porta</div>
+                ${buildGateSymbolSVG(gateName)}
+            </div>
+            <div class="bg-gray-50 border border-gray-200 rounded p-2">
+                <div class="text-[9px] uppercase tracking-wider text-gray-500 font-semibold mb-1 text-center">Diagrama de Venn</div>
+                ${buildVennDiagramSVG(gateName)}
+            </div>
+        </div>
+    `;
+}
+
 export function showInspectorFor(data, switchTab = true) {
     state.selectedItem = data;
     if (switchTab) setSidebarTab('inspector');
@@ -56,6 +175,7 @@ export function showInspectorFor(data, switchTab = true) {
             <div class="bg-gray-50 border border-gray-200 rounded py-1.5"><div class="text-[9px] text-gray-500">Entradas</div><div class="font-mono-code text-xs font-bold">${info.inputs}</div></div>
             <div class="bg-gray-50 border border-gray-200 rounded py-1.5"><div class="text-[9px] text-gray-500">PMOS</div><div class="font-mono-code text-xs font-bold">${info.pmos}</div></div>
             <div class="bg-gray-50 border border-gray-200 rounded py-1.5"><div class="text-[9px] text-gray-500">NMOS</div><div class="font-mono-code text-xs font-bold">${info.nmos}</div></div>
+            ${buildGateVisualHTML(comp.name)}
         `;
         physEl.textContent = info.topology;
     }

@@ -51,7 +51,9 @@ export function renderExportCanvas(scaleOverride = null) {
     state.renderer.setClearColor(0x000000, 0);
     state.renderer.setPixelRatio(1);
     state.renderer.setSize(targetW, targetH, false);
-    state.camera.aspect = targetW / targetH;
+    if (state.camera.isPerspectiveCamera) {
+        state.camera.aspect = targetW / targetH;
+    }
     state.camera.updateProjectionMatrix();
 
     state.renderer.render(state.scene, state.camera);
@@ -79,7 +81,9 @@ export function renderExportCanvas(scaleOverride = null) {
     state.scene.background = origBg;
     state.renderer.setPixelRatio(origPixelRatio);
     state.renderer.setSize(origW, origH, false);
-    state.camera.aspect = origW / origH;
+    if (state.camera.isPerspectiveCamera) {
+        state.camera.aspect = origW / origH;
+    }
     state.camera.updateProjectionMatrix();
     state.renderer.render(state.scene, state.camera);
 
@@ -156,8 +160,8 @@ export function executeExport() {
             : '';
         const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}">
-  ${bgRect}
-  <image width="${canvas.width}" height="${canvas.height}" href="${pngDataUrl}"/>
+    ${bgRect}
+    <image width="${canvas.width}" height="${canvas.height}" href="${pngDataUrl}"/>
 </svg>`;
         const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(blob);

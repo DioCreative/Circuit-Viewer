@@ -24,15 +24,17 @@ export function createTextSprite(text, color = '#111827', fontSize = 36, scale =
     return sprite;
 }
 export function createWireSegment(p1, p2, radius = 0.085, material = MATS.wireNeutral, yHeight = 0.01, renderOrder = 1) {
-    const v1 = new THREE.Vector3(p1.x, yHeight, p1.z);
-    const v2 = new THREE.Vector3(p2.x, yHeight, p2.z);
-    const dist = v1.distanceTo(v2);
+    const dx = p2.x - p1.x;
+    const dz = p2.z - p1.z;
+    const dist = Math.hypot(dx, dz);
     if (dist < 0.001) return null;
 
-    const geo = new THREE.CylinderGeometry(radius, radius, dist, 8);
+    // Traço plano (baixa altura em Y) para não engrossar quando visto de lado em perspetiva
+    const wireH = 0.024;
+    const geo = new THREE.BoxGeometry(dist + radius * 1.4, wireH, radius * 2);
     const mesh = new THREE.Mesh(geo, material);
-    mesh.position.copy(v1).add(v2).multiplyScalar(0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v2.clone().sub(v1).normalize());
+    mesh.position.set((p1.x + p2.x) / 2, yHeight, (p1.z + p2.z) / 2);
+    mesh.rotation.y = -Math.atan2(dz, dx);
     mesh.renderOrder = renderOrder;
     return mesh;
 }

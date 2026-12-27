@@ -1,12 +1,13 @@
 import { getCircuitByName, isSubcircuitComp, getGateCMOSInfo } from '../core/gateMetadata.js';
+import { showInspectorFor } from './inspector.js';
 
 export function computeStats(circuit, visited = new Set()) {
     let totalPMOS = 0, totalNMOS = 0, totalGates = 0, inputPins = 0, outputPins = 0, subcircuitCount = 0;
     const breakdownMap = new Map();
 
-    const addRow = (key, count, pmosPerUnit, nmosPerUnit) => {
+    const addRow = (key, count, pmosPerUnit, nmosPerUnit, compName, inputs) => {
         if (!breakdownMap.has(key)) {
-            breakdownMap.set(key, { label: key, count: 0, pmosPerUnit, nmosPerUnit });
+            breakdownMap.set(key, { label: key, count: 0, pmosPerUnit, nmosPerUnit, compName, inputs });
         }
         breakdownMap.get(key).count += count;
     };
@@ -23,7 +24,7 @@ export function computeStats(circuit, visited = new Set()) {
                 totalPMOS += subStats.totalPMOS;
                 totalNMOS += subStats.totalNMOS;
                 totalGates += subStats.totalGates;
-                subStats.breakdown.forEach((r) => addRow(r.label, r.count, r.pmosPerUnit, r.nmosPerUnit));
+                subStats.breakdown.forEach((r) => addRow(r.label, r.count, r.pmosPerUnit, r.nmosPerUnit, r.compName, r.inputs));
             }
             return;
         }
@@ -33,7 +34,7 @@ export function computeStats(circuit, visited = new Set()) {
             totalGates++;
             totalPMOS += info.pmos;
             totalNMOS += info.nmos;
-            addRow(info.label, 1, info.pmos, info.nmos);
+            addRow(info.label, 1, info.pmos, info.nmos, comp.name, comp.inputs);
         } else if (['Pin', 'Clock', 'Constant', 'LED', 'Probe'].includes(comp.name)) {
             if (comp.isOutput) outputPins++;
             else inputPins++;
@@ -74,6 +75,8 @@ export function updateStatsUI(stats) {
     }
     stats.breakdown.forEach((row) => {
         const tr = document.createElement('tr');
+        tr.className = 'cursor-pointer hover:bg-gray-100 transition-colors';
+        tr.title = 'Clique para ver o Símbolo, Diagrama de Venn e física desta porta';
         const rowTotal = row.count * (row.pmosPerUnit + row.nmosPerUnit);
         tr.innerHTML = `
             <td class="px-2.5 py-1.5 font-medium text-gray-900">${row.label}</td>
@@ -81,6 +84,12 @@ export function updateStatsUI(stats) {
             <td class="px-1.5 py-1.5 text-center font-mono-code text-gray-500">${row.pmosPerUnit}/${row.nmosPerUnit}</td>
             <td class="px-2.5 py-1.5 text-right font-mono-code font-semibold text-gray-900">${rowTotal}</td>
         `;
+        tr.addEventListener('click', () => {
+            showInspectorFor({
+                kind: 'gate',
+                comp: { id: '', name: row.compName, inputs: row.inputs }
+            }, true);
+        });
         tbody.appendChild(tr);
     });
 }

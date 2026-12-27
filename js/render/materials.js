@@ -19,7 +19,7 @@ export const MATS = {
     subGroupBorder: new THREE.LineDashedMaterial({ color: 0x6b7280, dashSize: 0.45, gapSize: 0.25 }),
 
     // Layer 2: Almost opaque white background so external wires behind Detailed View are ~10% faint
-    cmosFrameFill:   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.90, depthWrite: true, side: THREE.DoubleSide }),
+    cmosFrameFill:   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: false, opacity: 1.0, depthWrite: true, side: THREE.DoubleSide }),
     cmosFrameBorder: new THREE.LineBasicMaterial({ color: 0x9ca3af }),
 
     mosChannelNeutral: new THREE.MeshBasicMaterial({ color: 0x111827 }),
@@ -52,7 +52,7 @@ export function applyThemeMaterials(dark) {
         MATS.subGroupBorder.color.setHex(0x9ca3af);
 
         MATS.cmosFrameFill.color.setHex(0x0f1115);
-        MATS.cmosFrameFill.opacity = 0.92;
+        MATS.cmosFrameFill.opacity = 1.0;
         MATS.cmosFrameBorder.color.setHex(0x9ca3af);
 
         MATS.mosChannelNeutral.color.setHex(0xffffff);
@@ -80,7 +80,7 @@ export function applyThemeMaterials(dark) {
         MATS.subGroupBorder.color.setHex(0x6b7280);
 
         MATS.cmosFrameFill.color.setHex(0xffffff);
-        MATS.cmosFrameFill.opacity = 0.90;
+        MATS.cmosFrameFill.opacity = 1.0;
         MATS.cmosFrameBorder.color.setHex(0x9ca3af);
 
         MATS.mosChannelNeutral.color.setHex(0x111827);

@@ -1,3 +1,5 @@
+import { resolveCircuitGates } from './gateMetadata.js';
+
 export function parseCoord(str) {
     if (!str) return { x: 0, y: 0 };
     const match = str.match(/\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)/);
@@ -109,6 +111,8 @@ export function parseLogisimXML(xmlText) {
             });
         });
 
-        return { name, wires, comps };
+        const circuitObj = { name, wires, comps };
+        resolveCircuitGates(circuitObj);
+        return circuitObj;
     });
 }
