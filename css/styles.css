@@ -1,30 +1,36 @@
-@import "tailwindcss";
-
+/* Classic CAD Styling for Logisim · CMOS (Light & Dark Themes) */
 :root {
     --ui-bg: #ffffff;
     --ui-surface: #f8fafc;
+    --ui-surface-2: #f1f5f9;
     --ui-border: #e2e8f0;
+    --ui-border-strong: #cbd5e1;
     --ui-text: #0f172a;
+    --ui-text-secondary: #475569;
     --ui-text-muted: #64748b;
     --ui-accent: #0284c7;
     --signal-high: #dc2626;
 }
 
 [data-theme="dark"] {
-    --ui-bg: #111827;
-    --ui-surface: #161e2e;
-    --ui-border: #1f2937;
-    --ui-text: #f1f5f9;
-    --ui-text-muted: #94a3b8;
-    --ui-accent: #38bdf8;
-    --signal-high: #fb7185;
+    --ui-bg: #0f0f0f;
+    --ui-surface: #181818;
+    --ui-surface-2: #272727;
+    --ui-border: #272727;
+    --ui-border-strong: #3f3f3f;
+    --ui-text: #f1f1f1;
+    --ui-text-secondary: #d4d4d4;
+    --ui-text-muted: #aaaaaa;
+    --ui-accent: #3ea6ff;
+    --signal-high: #ff4e45;
 }
 
-/* Classic CAD Styling for Logisim · CMOS */
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     overflow: hidden;
     user-select: none;
+    background-color: var(--ui-surface);
+    color: var(--ui-text);
 }
 
 .font-mono-code {
@@ -41,16 +47,16 @@ body {
 }
 
 .cad-btn {
-    background-color: #ffffff;
-    border: 1px solid #d1d5db;
-    color: #374151;
+    background-color: var(--ui-bg);
+    border: 1px solid var(--ui-border-strong);
+    color: var(--ui-text-secondary);
     transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .cad-btn:hover {
-    background-color: #f3f4f6;
-    border-color: #9ca3af;
-    color: #111827;
+    background-color: var(--ui-surface-2);
+    border-color: var(--ui-text-muted);
+    color: var(--ui-text);
 }
 
 .cad-btn-active {
@@ -64,6 +70,16 @@ body {
     background-color: #1f2937;
 }
 
+[data-theme="dark"] .cad-btn-active {
+    background-color: #f1f1f1;
+    border-color: #f1f1f1;
+    color: #0f0f0f;
+}
+
+[data-theme="dark"] .cad-btn-active:hover {
+    background-color: #d9d9d9;
+}
+
 .interactive-on {
     background-color: #fef2f2;
     border: 1px solid #fca5a5;
@@ -75,14 +91,29 @@ body {
     background-color: #fee2e2;
 }
 
+[data-theme="dark"] .interactive-on {
+    background-color: rgba(255, 78, 69, 0.16);
+    border-color: #ff4e45;
+    color: #ff8983;
+}
+
+[data-theme="dark"] .interactive-on:hover {
+    background-color: rgba(255, 78, 69, 0.26);
+}
+
 .drop-overlay {
-    background-color: rgba(248, 249, 250, 0.88);
-    border: 2px dashed #6b7280;
+    background-color: rgba(248, 250, 252, 0.88);
+    border: 2px dashed #64748b;
     backdrop-filter: blur(2px);
 }
 
+[data-theme="dark"] .drop-overlay {
+    background-color: rgba(15, 15, 15, 0.88);
+    border-color: #3ea6ff;
+}
+
 .modal-backdrop {
-    background-color: rgba(17, 24, 39, 0.45);
+    background-color: rgba(0, 0, 0, 0.60);
     backdrop-filter: blur(2px);
 }
 
@@ -103,7 +134,7 @@ body {
 }
 
 .truth-row:hover {
-    background-color: #f3f4f6;
+    background-color: var(--ui-surface-2);
 }
 
 .truth-row-active {
@@ -112,4 +143,64 @@ body {
 
 .truth-row-active:hover {
     background-color: #fee2e2;
+}
+
+[data-theme="dark"] .truth-row-active {
+    background-color: rgba(255, 78, 69, 0.16);
+}
+
+[data-theme="dark"] .truth-row-active:hover {
+    background-color: rgba(255, 78, 69, 0.24);
+}
+
+/* Automatic Dark Mode adaptation for UI panels, headers, modals and inputs */
+[data-theme="dark"] header,
+[data-theme="dark"] aside,
+[data-theme="dark"] #timing-dock,
+[data-theme="dark"] .modal-backdrop > div {
+    background-color: var(--ui-bg) !important;
+    border-color: var(--ui-border-strong) !important;
+    color: var(--ui-text) !important;
+}
+
+[data-theme="dark"] .bg-white {
+    background-color: var(--ui-bg) !important;
+}
+
+[data-theme="dark"] .bg-gray-50 {
+    background-color: var(--ui-surface) !important;
+}
+
+[data-theme="dark"] .bg-gray-100 {
+    background-color: var(--ui-surface-2) !important;
+}
+
+[data-theme="dark"] .text-gray-900,
+[data-theme="dark"] .text-gray-800 {
+    color: var(--ui-text) !important;
+}
+
+[data-theme="dark"] .text-gray-700 {
+    color: var(--ui-text-secondary) !important;
+}
+
+[data-theme="dark"] .text-gray-600,
+[data-theme="dark"] .text-gray-500 {
+    color: var(--ui-text-muted) !important;
+}
+
+[data-theme="dark"] .border-gray-300,
+[data-theme="dark"] .border-gray-200 {
+    border-color: var(--ui-border-strong) !important;
+}
+
+[data-theme="dark"] .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: var(--ui-border) !important;
+}
+
+[data-theme="dark"] input,
+[data-theme="dark"] select {
+    background-color: var(--ui-surface) !important;
+    color: var(--ui-text) !important;
+    border-color: var(--ui-border-strong) !important;
 }

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Visualizador Logisim · CMOS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -122,6 +123,14 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                 </svg>
                 <span>Exportar</span>
+            </button>
+
+            <button id="btn-open-settings" class="cad-btn px-2 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" title="Definições da aplicação (tema, grelha, câmara e simulação)">
+                <svg class="w-3.5 h-3.5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span class="hidden 2xl:inline">Definições</span>
             </button>
 
             <button id="btn-toggle-sidebar" class="cad-btn-active px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -467,6 +476,109 @@
 
     <!-- Main Application Script -->
     <!-- Main Application Module -->
+    
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+        <div class="bg-white border border-gray-300 rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+            <!-- Header -->
+            <div class="px-5 py-3.5 border-b border-gray-200 flex items-center justify-between">
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-900">Definições</h2>
+                    <p class="text-[11px] text-gray-500">As alterações são guardadas automaticamente neste navegador.</p>
+                </div>
+                <button id="btn-close-settings" class="text-gray-400 hover:text-gray-700 p-1 rounded" title="Fechar">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-5 space-y-5 text-xs">
+                <!-- Aparência -->
+                <div class="space-y-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Aparência</div>
+
+                    <div class="space-y-1.5">
+                        <div class="font-medium text-gray-700">Tema da Interface &amp; Esquema</div>
+                        <div class="flex rounded border border-gray-300 bg-gray-100 p-0.5 gap-0.5">
+                            <button id="btn-set-theme-light" class="flex-1 py-1.5 px-2.5 rounded-sm text-xs font-semibold bg-white text-gray-900 shadow-sm inline-flex items-center justify-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-white border border-gray-400 inline-block"></span>
+                                <span>Claro</span>
+                            </button>
+                            <button id="btn-set-theme-dark" class="flex-1 py-1.5 px-2.5 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900 inline-flex items-center justify-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-[#0b0f19] border border-gray-500 inline-block"></span>
+                                <span>Escuro</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <label class="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+                        <div>
+                            <div class="font-medium text-gray-700">Mostrar grelha de fundo</div>
+                            <div class="text-[11px] text-gray-500">Grelha de referência no plano de trabalho 2D/3D.</div>
+                        </div>
+                        <input id="set-show-grid" type="checkbox" checked class="w-4 h-4 rounded border-gray-300 cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- Arquitetura de Transístores -->
+                <div class="pt-4 border-t border-gray-200 space-y-2.5">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Arquitetura de Transístores</div>
+                    <div class="flex rounded border border-gray-300 bg-gray-100 p-0.5 gap-0.5">
+                        <button id="btn-set-family-cmos" class="flex-1 py-1.5 px-2.5 rounded-sm text-xs font-semibold bg-white text-gray-900 shadow-sm">
+                            CMOS (PMOS + NMOS)
+                        </button>
+                        <button id="btn-set-family-rtl" class="flex-1 py-1.5 px-2.5 rounded-sm text-xs font-medium text-gray-500 inline-flex items-center justify-center gap-1.5">
+                            <span>RTL (Resistência + BJT)</span>
+                            <span class="px-1.5 py-0.5 rounded bg-gray-200 text-gray-600 text-[9px] font-mono-code">Em breve</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Câmara & Simulação -->
+                <div class="pt-4 border-t border-gray-200 space-y-3">
+                    <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Câmara &amp; Simulação</div>
+
+                    <div class="space-y-1.5">
+                        <div class="font-medium text-gray-700">Modo de Câmara</div>
+                        <div class="flex rounded border border-gray-300 bg-gray-100 p-0.5 gap-0.5">
+                            <button id="btn-set-cam-2d" class="flex-1 py-1.5 px-2.5 rounded-sm text-xs font-semibold bg-white text-gray-900 shadow-sm">2D Ortográfico</button>
+                            <button id="btn-set-cam-3d" class="flex-1 py-1.5 px-2.5 rounded-sm text-xs font-medium text-gray-600 hover:text-gray-900">3D Perspetiva</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-medium text-gray-700">Velocidade da Câmara Lenta</div>
+                            <div class="text-[11px] text-gray-500">Intervalo entre ondas de propagação (Δ).</div>
+                        </div>
+                        <select id="set-slowmo-speed" class="cad-btn rounded px-2.5 py-1.5 text-xs font-mono-code cursor-pointer">
+                            <option value="350">0.50× (350 ms)</option>
+                            <option value="700" selected>0.25× (700 ms)</option>
+                            <option value="1400">0.10× (1400 ms)</option>
+                            <option value="0">Manual (+1 Passo)</option>
+                        </select>
+                    </div>
+
+                    <label class="flex items-center justify-between gap-3 pt-1 cursor-pointer">
+                        <div>
+                            <div class="font-medium text-gray-700">Recentrar ao abrir/fechar o Painel</div>
+                            <div class="text-[11px] text-gray-500">Ajusta automaticamente a câmara à área visível.</div>
+                        </div>
+                        <input id="set-autocenter-sidebar" type="checkbox" checked class="w-4 h-4 rounded border-gray-300 cursor-pointer">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-5 py-3 border-t border-gray-200 bg-gray-50 flex items-center justify-between">
+                <button id="btn-settings-reset" class="cad-btn px-3 py-1.5 rounded text-xs font-medium">Repor Padrões</button>
+                <button id="btn-settings-done" class="cad-btn-active px-4 py-1.5 rounded text-xs font-semibold">Concluído</button>
+            </div>
+        </div>
+    </div>
+
     <script type="module" src="./js/main.js"></script>
 </body>
 </html>

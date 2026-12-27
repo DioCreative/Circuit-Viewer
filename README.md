@@ -2,8 +2,8 @@
 
 What to add next:
 - # Settings place with:
-    - Background theme (dark or light)
-    - Change between (Resistor Transistor Logic Gates & CMOS logic gates)
+    - > Background theme (dark or light)
+    - > Change between (Resistor Transistor Logic Gates & CMOS logic gates)
 
 - # Fix 1:
  Fix the logic of detecting ports of the gates (and rearange the layout of cables inside of the smaller circuits) being
@@ -64,6 +64,6 @@ Já que vais ter os dois modos nas definições, podes mostrar um indicador simp
  assim e lá dentro ter a aba de "Física e Componentes", onde tem as páginas já existentes, e depois ter outras abas com
  outras páginas com outras informações importantes para aprender
 
-- # Adicion 1:
+- # Adicionar 2:
  Adicionar dados num dos cantos da tela (canto inferior esquerdo por exemplo), métricas como (energia gasta se for RTL
  por exemplo), e mais 2 ou 3 dados assim, importantes

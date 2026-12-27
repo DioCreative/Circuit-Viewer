@@ -33,35 +33,35 @@ export const THEMES = {
         accent: '#0284c7'
     },
     dark: {
-        // Canvas & Three.js (Obsidian CAD)
-        bgHex: 0x0b0f19,
-        bgCss: '#0b0f19',
-        gridMain: 0x1e293b,
-        gridSub: 0x131a29,
-        gateFill: 0x161e2e,
-        gateOutline: 0x64748b,
-        bubbleFill: 0x161e2e,
-        mosBubbleFill: 0x111827,
-        pinFill: 0x161e2e,
-        pinBorder: 0x94a3b8,
-        pinBorderHi: 0xfb7185,
-        subBlockFill: 0x161e2e,
-        subGroupBorder: 0x475569,
-        cmosFrameFill: 0x111827,
-        cmosFrameBorder: 0x334155,
-        wireNeutral: 0x94a3b8,
-        wireLow: 0x94a3b8,
-        wireHigh: 0xfb7185,
-        mosOn: 0xfb7185,
-        mosOff: 0x334155,
-        mosNeutral: 0xe2e8f0,
-        gnd: 0x94a3b8,
+        // Canvas & Three.js (YouTube Dark: carvão neutro sem tom azulado)
+        bgHex: 0x0f0f0f,
+        bgCss: '#0f0f0f',
+        gridMain: 0x272727,
+        gridSub: 0x181818,
+        gateFill: 0x212121,
+        gateOutline: 0x717171,
+        bubbleFill: 0x212121,
+        mosBubbleFill: 0x181818,
+        pinFill: 0x212121,
+        pinBorder: 0xaaaaaa,
+        pinBorderHi: 0xff4e45,
+        subBlockFill: 0x181818,
+        subGroupBorder: 0x4d4d4d,
+        cmosFrameFill: 0x181818,
+        cmosFrameBorder: 0x3f3f3f,
+        wireNeutral: 0xaaaaaa,
+        wireLow: 0xaaaaaa,
+        wireHigh: 0xff4e45,
+        mosOn: 0xff4e45,
+        mosOff: 0x3f3f3f,
+        mosNeutral: 0xf1f1f1,
+        gnd: 0xaaaaaa,
 
         // Texto & Acentos
-        textPrimary: '#f1f5f9',
-        textSecondary: '#94a3b8',
-        textHigh: '#fb7185',
-        accent: '#38bdf8'
+        textPrimary: '#f1f1f1',
+        textSecondary: '#aaaaaa',
+        textHigh: '#ff4e45',
+        accent: '#3ea6ff'
     }
 };
 

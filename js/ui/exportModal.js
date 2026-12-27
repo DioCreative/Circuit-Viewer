@@ -33,14 +33,15 @@ export function renderExportCanvas(scaleOverride = null) {
     const origGridVis = state.gridHelper ? state.gridHelper.visible : false;
     const origDarkGridVis = state.darkGridHelper ? state.darkGridHelper.visible : false;
     const origHighlightVis = state.selectedHighlight ? state.selectedHighlight.visible : false;
+    const origDark = state.isDarkRender;
     const useDark = exportState.theme === 'black';
 
     const targetW = Math.max(400, Math.round(origW * scale));
     const targetH = Math.max(300, Math.round(origH * scale));
 
-    // Rebuild scene natively with dark-theme materials and labels when "Fundo Preto" is active
-    if (useDark) {
-        applyThemeMaterials(true);
+    // Rebuild scene only if export theme differs from current live theme
+    if (useDark !== origDark) {
+        applyThemeMaterials(useDark);
         renderActiveCircuit(false);
     }
 
@@ -69,9 +70,9 @@ export function renderExportCanvas(scaleOverride = null) {
     }
     outCtx.drawImage(state.renderer.domElement, 0, 0, targetW, targetH);
 
-    // Restore live light-theme viewport state immediately
-    if (useDark) {
-        applyThemeMaterials(false);
+    // Restore live viewport theme state immediately
+    if (useDark !== origDark) {
+        applyThemeMaterials(origDark);
         renderActiveCircuit(false);
     }
     if (state.gridHelper) state.gridHelper.visible = origGridVis;
@@ -157,8 +158,8 @@ export function executeExport() {
             : '';
         const svgContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${canvas.width}" height="${canvas.height}" viewBox="0 0 ${canvas.width} ${canvas.height}">
-  ${bgRect}
-  <image width="${canvas.width}" height="${canvas.height}" href="${pngDataUrl}"/>
+    ${bgRect}
+    <image width="${canvas.width}" height="${canvas.height}" href="${pngDataUrl}"/>
 </svg>`;
         const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
         const url = URL.createObjectURL(blob);

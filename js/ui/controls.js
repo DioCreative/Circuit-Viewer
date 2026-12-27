@@ -9,6 +9,7 @@ import { renderTruthTable } from './truthTable.js';
 import { recordTimingSample, updateTimingDockLayout } from './timingDiagram.js';
 import { stopSlowMoPropagation, advanceSlowMoStep, toggleSlowMo } from './slowMo.js';
 import { exportState, updateExportModalUI, openExportModal, executeExport } from './exportModal.js';
+import { settings, bindSettingsUI, saveSettings } from './settings.js';
 
 export function showToast(msg) {
     const toast = document.getElementById('toast');
@@ -182,6 +183,8 @@ export function bindUI() {
     document.getElementById('btn-slowmo').addEventListener('click', toggleSlowMo);
     document.getElementById('slowmo-speed').addEventListener('change', (e) => {
         state.slowMoDelayMs = parseInt(e.target.value, 10);
+        settings.slowMoDelayMs = state.slowMoDelayMs;
+        saveSettings();
         if (state.slowMoActive && state.slowMoDelayMs > 0 && !state.slowMoTimer) {
             state.slowMoTimer = setTimeout(() => advanceSlowMoStep(false), state.slowMoDelayMs);
         }
@@ -210,7 +213,7 @@ export function bindUI() {
 
     document.getElementById('btn-cam-2d').addEventListener('click', () => fitCameraToCircuit(true));
     document.getElementById('btn-cam-3d').addEventListener('click', () => fitCameraToCircuit(false));
-    document.getElementById('btn-cam-center').addEventListener('click', () => fitCameraToCircuit(true));
+    document.getElementById('btn-cam-center').addEventListener('click', () => fitCameraToCircuit(state.camera ? state.camera.isOrthographicCamera : (settings.defaultCamera === '2d')));
 
     document.getElementById('tab-btn-system').addEventListener('click', () => setSidebarTab('system'));
     document.getElementById('tab-btn-inspector').addEventListener('click', () => setSidebarTab('inspector'));
@@ -223,13 +226,16 @@ export function bindUI() {
             ? 'cad-btn px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap'
             : 'cad-btn-active px-2.5 py-1.5 rounded text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap';
         updateTimingDockLayout();
-        
-        setTimeout(() => {
-            fitCameraToCircuit(state.camera.isOrthographicCamera);
-        }, 300);
+        if (settings.autoCenterOnSidebar) {
+            setTimeout(() => {
+                fitCameraToCircuit(state.camera ? state.camera.isOrthographicCamera : true);
+            }, 300);
+        }
     };
     toggleBtn.addEventListener('click', toggleSidebar);
     document.getElementById('btn-close-sidebar').addEventListener('click', toggleSidebar);
+
+    bindSettingsUI();
 
     // Physics Modal events
     document.getElementById('btn-open-physics').addEventListener('click', () => openPhysicsModal('nmos'));
