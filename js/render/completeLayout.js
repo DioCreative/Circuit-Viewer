@@ -3,6 +3,7 @@ import ELK from 'elkjs/lib/elk.bundled.js';
 import { state, SCALE } from '../state.js';
 import { getGateInputOffsets, getGateTotalWidth } from '../core/gateMetadata.js';
 import { MATS, getSignalMat, getSignalRadius } from './materials.js';
+import { getActiveTheme } from '../theme.js';
 import { createTextSprite, addPolyline } from './primitives.js';
 import { buildSimpleGate } from './simpleView.js';
 import { buildDetailedCMOSGate, getDetailedGateBoxHeight } from './cmosView.js';
@@ -93,7 +94,7 @@ function drawElkLayout(laidOutGraph, nodeMetaMap, edgesMeta, isCMOS, targetGroup
         line.renderOrder = 1;
         targetGroup.add(line);
 
-        const lbl = createTextSprite(`Sub-circuito: ${label}`, state.isDarkRender ? '#ffffff' : '#111827', 22, 0.85);
+        const lbl = createTextSprite(`Sub-circuito: ${label}`, getActiveTheme().textPrimary, 22, 0.85);
         lbl.position.set(b.minX + 3.4, 0.45, b.minZ - 0.55);
         lbl.renderOrder = 4;
         targetGroup.add(lbl);

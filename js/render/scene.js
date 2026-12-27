@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { state } from '../state.js';
 import { drawTimingDiagram } from '../ui/timingDiagram.js';
 import { onCanvasClick, onCanvasHover } from './renderer.js';
+import { THEMES } from '../theme.js';
 
 const ORTHO_FRUSTUM = 50;
 let perspCamera = null;
@@ -20,7 +21,7 @@ function updateOrthoFrustum(cam, width, height) {
 export function initThree() {
     state.container = document.getElementById('canvas-container');
     state.scene = new THREE.Scene();
-    state.scene.background = new THREE.Color(0xf8f9fa);
+    state.scene.background = new THREE.Color(THEMES.light.bgHex);
 
     const w = state.container.clientWidth;
     const h = state.container.clientHeight;
@@ -34,7 +35,7 @@ export function initThree() {
     orthoCamera = new THREE.OrthographicCamera(
         (-ORTHO_FRUSTUM * aspect) / 2,
         ( ORTHO_FRUSTUM * aspect) / 2,
-         ORTHO_FRUSTUM / 2,
+        ORTHO_FRUSTUM / 2,
         -ORTHO_FRUSTUM / 2,
         0.1,
         1000
@@ -69,11 +70,11 @@ export function initThree() {
     dirLight.position.set(30, 80, 20);
     state.scene.add(dirLight);
 
-    state.gridHelper = new THREE.GridHelper(240, 120, 0xd1d5db, 0xe5e7eb);
+    state.gridHelper = new THREE.GridHelper(240, 120, THEMES.light.gridMain, THEMES.light.gridSub);
     state.gridHelper.position.y = -0.05;
     state.scene.add(state.gridHelper);
 
-    state.darkGridHelper = new THREE.GridHelper(240, 120, 0x374151, 0x1f2937);
+    state.darkGridHelper = new THREE.GridHelper(240, 120, THEMES.dark.gridMain, THEMES.dark.gridSub);
     state.darkGridHelper.position.y = -0.05;
     state.darkGridHelper.visible = false;
     state.scene.add(state.darkGridHelper);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
 import { MATS } from './materials.js';
+import { getActiveTheme } from '../theme.js';
 import { createTextSprite, extrudeShapeXZ } from './primitives.js';
 
 export function buildSimpleGate(comp, gateFullId = null) {
@@ -67,10 +68,9 @@ export function buildSimpleGate(comp, gateFullId = null) {
         group.add(bOutline);
     }
 
+    const theme = getActiveTheme();
     if (isSwitching || isPending) {
-        const tagColor = isSwitching
-            ? (state.isDarkRender ? '#f87171' : '#dc2626')
-            : (state.isDarkRender ? '#d1d5db' : '#6b7280');
+        const tagColor = isSwitching ? theme.textHigh : theme.textSecondary;
         const tag = createTextSprite(isSwitching ? 'Δ' : '…', tagColor, 22, 0.72);
         tag.position.set(bodyEndX - s * 0.48, 0.65, -(s / 2) - 0.55);
         tag.renderOrder = 5;
@@ -78,7 +78,7 @@ export function buildSimpleGate(comp, gateFullId = null) {
     }
 
     const shortName = comp.name.replace(' Gate', '');
-    const shortNameColor = isSwitching ? '#dc2626' : '#111827';
+    const shortNameColor = isSwitching ? theme.textHigh : theme.textPrimary;
     const lbl = createTextSprite(shortName, shortNameColor, 24, 0.85);
     lbl.position.set(bodyEndX - s * 0.48, 0.55, 0);
     group.add(lbl);

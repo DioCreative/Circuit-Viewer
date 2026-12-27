@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
 import { getGateCMOSInfo, getGateInputOffsets, getGateTotalWidth } from '../core/gateMetadata.js';
 import { MATS, getSignalMat, getSignalRadius } from './materials.js';
+import { getActiveTheme } from '../theme.js';
 import { createTextSprite, createWireSegment, addPolyline } from './primitives.js';
 
 /**
@@ -34,10 +35,9 @@ function addPowerRails(group, xLeft, xRight, zVdd, zGnd) {
     addPolyline(group, [{ x: xLeft + pad, z: zVdd }, { x: xRight - pad, z: zVdd }], 1, 0.044, 0.10, 3);
     addPolyline(group, [{ x: xLeft + pad, z: zGnd }, { x: xRight - pad, z: zGnd }], 0, 0.044, 0.10, 3);
 
-    const vddColor = state.isDarkRender
-        ? (state.isInteractive ? '#f87171' : '#ffffff')
-        : (state.isInteractive ? '#dc2626' : '#111827');
-    const gndColor = state.isDarkRender ? '#e5e7eb' : '#111827';
+    const theme = getActiveTheme();
+    const vddColor = state.isInteractive ? theme.textHigh : theme.textPrimary;
+    const gndColor = theme.textPrimary;
 
     const lblVdd = createTextSprite('VDD', vddColor, 20, 0.50);
     lblVdd.position.set(xLeft + 0.62, 0.42, zVdd - 0.30);
@@ -180,9 +180,8 @@ export function buildTransistorDia(type, x, z, scale = 0.72, gateVal = 0, meta =
 
     // Etiqueta do sinal que controla o transístor (ex: A, ~A, B, ~B)
     const rawSig = (meta.inputName || (isPMOS ? 'P' : 'N')).replace(/¬/g, '~');
-    const tagColor = state.isDarkRender
-        ? (state.isInteractive ? (conducts ? '#f87171' : '#9ca3af') : '#e5e7eb')
-        : (state.isInteractive ? (conducts ? '#dc2626' : '#374151') : '#111827');
+    const theme = getActiveTheme();
+    const tagColor = state.isInteractive ? (conducts ? theme.textHigh : theme.textSecondary) : theme.textPrimary;
     const tag = createTextSprite(rawSig, tagColor, 24, Math.max(0.38, 0.56 * scale));
     tag.position.set(pinX + 0.28 + (rawSig.length > 2 ? 0.14 : 0), 0.35, 0);
     tag.renderOrder = 4;
@@ -282,9 +281,8 @@ export function buildDetailedCMOSGate(comp, gateFullId = null, detectedOffsets =
     group.add(borderLine);
 
     if (isSwitching || isPending) {
-        const badgeColor = isSwitching
-            ? (state.isDarkRender ? '#f87171' : '#dc2626')
-            : (state.isDarkRender ? '#d1d5db' : '#6b7280');
+        const theme = getActiveTheme();
+        const badgeColor = isSwitching ? theme.textHigh : theme.textSecondary;
         const badge = createTextSprite(isSwitching ? 'COMUTOU (Δ)' : 'A PROP...', badgeColor, 18, 0.56);
         badge.position.set(-totalW / 2, 0.48, zTop - 0.36);
         badge.renderOrder = 5;
@@ -740,9 +738,8 @@ export function buildDetailedCMOSGate(comp, gateFullId = null, detectedOffsets =
     inOffsets.forEach((zIn, idx) => {
         const inVal = gateState.ins[idx] || 0;
         addPortTerminal(group, xLeft, zIn, inVal);
-        const inLblColor = state.isDarkRender
-            ? (state.isInteractive && inVal ? '#f87171' : '#ffffff')
-            : (state.isInteractive && inVal ? '#dc2626' : '#111827');
+        const theme = getActiveTheme();
+        const inLblColor = (state.isInteractive && inVal) ? theme.textHigh : theme.textPrimary;
         const l = createTextSprite(letters[idx] || `I${idx}`, inLblColor, 20, 0.6);
         l.position.set(xLeft - 0.45, 0.35, zIn);
         group.add(l);

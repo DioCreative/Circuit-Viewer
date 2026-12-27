@@ -1,5 +1,25 @@
 @import "tailwindcss";
 
+:root {
+    --ui-bg: #ffffff;
+    --ui-surface: #f8fafc;
+    --ui-border: #e2e8f0;
+    --ui-text: #0f172a;
+    --ui-text-muted: #64748b;
+    --ui-accent: #0284c7;
+    --signal-high: #dc2626;
+}
+
+[data-theme="dark"] {
+    --ui-bg: #111827;
+    --ui-surface: #161e2e;
+    --ui-border: #1f2937;
+    --ui-text: #f1f5f9;
+    --ui-text-muted: #94a3b8;
+    --ui-accent: #38bdf8;
+    --signal-high: #fb7185;
+}
+
 /* Classic CAD Styling for Logisim · CMOS */
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

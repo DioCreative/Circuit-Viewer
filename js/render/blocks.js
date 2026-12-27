@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
 import { getCircuitByName, getSubcircuitSpec } from '../core/gateMetadata.js';
 import { MATS } from './materials.js';
+import { getActiveTheme } from '../theme.js';
 import { createTextSprite } from './primitives.js';
 import { computeStats } from '../ui/stats.js';
 
@@ -33,25 +34,26 @@ export function buildSubcircuitBlock(comp) {
     edges.renderOrder = 2;
     group.add(edges);
 
-    const title = createTextSprite(comp.name, '#111827', 26, 0.95);
+    const theme = getActiveTheme();
+    const title = createTextSprite(comp.name, theme.textPrimary, 26, 0.95);
     title.position.set(-w / 2, 0.55, centerZ - 0.55);
     title.renderOrder = 4;
     group.add(title);
 
-    const subInfo = createTextSprite(`${stats.totalGates}P · ${stats.totalTransistors}T`, '#1f2937', 20, 0.68);
+    const subInfo = createTextSprite(`${stats.totalGates}P · ${stats.totalTransistors}T`, theme.textSecondary, 20, 0.68);
     subInfo.position.set(-w / 2, 0.55, centerZ + 0.55);
     subInfo.renderOrder = 4;
     group.add(subInfo);
 
     // Pin labels on left (inputs) and right (outputs)
     spec.inputs.forEach((p) => {
-        const lbl = createTextSprite(p.label, '#111827', 18, 0.55);
+        const lbl = createTextSprite(p.label, theme.textPrimary, 18, 0.55);
         lbl.position.set(-w + 0.65, 0.55, p.localY * SCALE);
         lbl.renderOrder = 4;
         group.add(lbl);
     });
     spec.outputs.forEach((p) => {
-        const lbl = createTextSprite(p.label, '#111827', 18, 0.55);
+        const lbl = createTextSprite(p.label, theme.textPrimary, 18, 0.55);
         lbl.position.set(-0.65, 0.55, p.localY * SCALE);
         lbl.renderOrder = 4;
         group.add(lbl);
@@ -67,7 +69,7 @@ export function buildPinOrAux(comp, overrideVal = null) {
     if (comp.name === 'Text') {
         const textVal = (comp.attrs && comp.attrs.text) || comp.label || '';
         if (textVal) {
-            const txtColor = state.isDarkRender ? '#ffffff' : '#111827';
+            const txtColor = getActiveTheme().textPrimary;
             const sprite = createTextSprite(textVal, txtColor, 32, 1.05);
             sprite.position.set(0, 0.35, 0);
             sprite.renderOrder = 4;
@@ -106,12 +108,13 @@ export function buildPinOrAux(comp, overrideVal = null) {
     }
 
     const valStr = state.isInteractive ? String(val) : (isOut ? '0' : '1');
-    const valSprite = createTextSprite(valStr, isHigh ? '#dc2626' : '#111827', 40, 1.05);
+    const theme = getActiveTheme();
+    const valSprite = createTextSprite(valStr, isHigh ? theme.textHigh : theme.textPrimary, 40, 1.05);
     valSprite.position.set(-0.95, 0.55, 0);
     group.add(valSprite);
 
     if (comp.label) {
-        const lbl = createTextSprite(comp.label, state.isDarkRender ? '#ffffff' : '#111827', 30, 1.05);
+        const lbl = createTextSprite(comp.label, theme.textPrimary, 30, 1.05);
         lbl.position.set(-0.95, 0.55, -1.55);
         group.add(lbl);
     }

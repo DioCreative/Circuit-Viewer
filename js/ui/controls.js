@@ -136,7 +136,11 @@ export function bindUI() {
     });
 
     const dropOverlay = document.getElementById('drop-overlay');
+    const isExternalFileDrag = (e) =>
+        e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+
     window.addEventListener('dragover', (e) => {
+        if (!isExternalFileDrag(e)) return;
         e.preventDefault();
         dropOverlay.classList.remove('hidden');
         dropOverlay.classList.add('flex');
@@ -148,10 +152,18 @@ export function bindUI() {
         }
     });
     window.addEventListener('drop', (e) => {
+        if (!isExternalFileDrag(e)) return;
         e.preventDefault();
         dropOverlay.classList.add('hidden');
         dropOverlay.classList.remove('flex');
-        if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+        if (e.dataTransfer.files.length > 0) {
+            const file = e.dataTransfer.files[0];
+            if (/\.(circ|xml)$/i.test(file.name)) {
+                handleFile(file);
+            } else {
+                showToast('Apenas ficheiros .circ (Logisim) são suportados.');
+            }
+        }
     });
 
     document.getElementById('preset-select').addEventListener('change', (e) => {

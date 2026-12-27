@@ -1,93 +1,68 @@
 import * as THREE from 'three';
 import { state } from '../state.js';
+import { THEMES } from '../theme.js';
+
+const L = THEMES.light;
 
 export const MATS = {
-    wireNeutral: new THREE.MeshBasicMaterial({ color: 0x1f2937 }),
-    wireHigh:    new THREE.MeshBasicMaterial({ color: 0xdc2626 }),
-    wireLow:     new THREE.MeshBasicMaterial({ color: 0x1f2937 }),
+    wireNeutral: new THREE.MeshBasicMaterial({ color: L.wireNeutral }),
+    wireHigh:    new THREE.MeshBasicMaterial({ color: L.wireHigh }),
+    wireLow:     new THREE.MeshBasicMaterial({ color: L.wireLow }),
 
-    gateFill:    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.05 }),
-    gateOutline: new THREE.LineBasicMaterial({ color: 0x111827 }),
-    bubbleFill:  new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    mosBubbleFill: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    gateFill:    new THREE.MeshStandardMaterial({ color: L.gateFill, roughness: 0.75, metalness: 0.05 }),
+    gateOutline: new THREE.LineBasicMaterial({ color: L.gateOutline }),
+    bubbleFill:  new THREE.MeshBasicMaterial({ color: L.bubbleFill }),
+    mosBubbleFill: new THREE.MeshBasicMaterial({ color: L.mosBubbleFill }),
 
-    pinBoxFill:  new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }),
-    pinBorder:   new THREE.LineBasicMaterial({ color: 0x111827 }),
-    pinBorderHi: new THREE.LineBasicMaterial({ color: 0xdc2626 }),
+    pinBoxFill:  new THREE.MeshStandardMaterial({ color: L.pinFill, roughness: 0.7 }),
+    pinBorder:   new THREE.LineBasicMaterial({ color: L.pinBorder }),
+    pinBorderHi: new THREE.LineBasicMaterial({ color: L.pinBorderHi }),
 
-    subBlockFill:   new THREE.MeshStandardMaterial({ color: 0xf9fafb, roughness: 0.6 }),
-    subGroupBorder: new THREE.LineDashedMaterial({ color: 0x6b7280, dashSize: 0.45, gapSize: 0.25 }),
+    subBlockFill:   new THREE.MeshStandardMaterial({ color: L.subBlockFill, roughness: 0.7 }),
+    subGroupBorder: new THREE.LineDashedMaterial({ color: L.subGroupBorder, dashSize: 0.45, gapSize: 0.25 }),
 
-    // Layer 2: Almost opaque white background so external wires behind Detailed View are ~10% faint
-    cmosFrameFill:   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: false, opacity: 1.0, depthWrite: true, side: THREE.DoubleSide }),
-    cmosFrameBorder: new THREE.LineBasicMaterial({ color: 0x9ca3af }),
+    // Moldura CMOS 100% opaca
+    cmosFrameFill:   new THREE.MeshBasicMaterial({ color: L.cmosFrameFill, transparent: false, opacity: 1.0, depthWrite: true, side: THREE.DoubleSide }),
+    cmosFrameBorder: new THREE.LineBasicMaterial({ color: L.cmosFrameBorder }),
 
-    mosChannelNeutral: new THREE.MeshBasicMaterial({ color: 0x111827 }),
-    mosChannelOn:      new THREE.MeshBasicMaterial({ color: 0xdc2626 }),
-    mosChannelOff:     new THREE.MeshBasicMaterial({ color: 0x9ca3af }),
+    mosChannelNeutral: new THREE.MeshBasicMaterial({ color: L.mosNeutral }),
+    mosChannelOn:      new THREE.MeshBasicMaterial({ color: L.mosOn }),
+    mosChannelOff:     new THREE.MeshBasicMaterial({ color: L.mosOff }),
     hitBoxInvisible:   new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.0, depthWrite: false }),
-    gndDark:           new THREE.MeshBasicMaterial({ color: 0x111827 })
+    gndDark:           new THREE.MeshBasicMaterial({ color: L.gnd })
 };
 
 export function applyThemeMaterials(dark) {
     state.isDarkRender = dark;
-    if (dark) {
-        MATS.wireNeutral.color.setHex(0xffffff);
-        MATS.wireHigh.color.setHex(0xf87171);
-        MATS.wireLow.color.setHex(0xffffff);
+    const t = dark ? THEMES.dark : THEMES.light;
 
-        MATS.gateFill.color.setHex(0xffffff);
-        MATS.gateFill.emissive.setHex(0x555555);
-        MATS.gateOutline.color.setHex(0xe5e7eb);
-        MATS.bubbleFill.color.setHex(0xffffff);
-        MATS.mosBubbleFill.color.setHex(0x0f1115);
+    MATS.wireNeutral.color.setHex(t.wireNeutral);
+    MATS.wireHigh.color.setHex(t.wireHigh);
+    MATS.wireLow.color.setHex(t.wireLow);
 
-        MATS.pinBoxFill.color.setHex(0xffffff);
-        MATS.pinBoxFill.emissive.setHex(0x555555);
-        MATS.pinBorder.color.setHex(0xe5e7eb);
-        MATS.pinBorderHi.color.setHex(0xf87171);
+    MATS.gateFill.color.setHex(t.gateFill);
+    MATS.gateFill.emissive.setHex(0x000000);
+    MATS.gateOutline.color.setHex(t.gateOutline);
+    MATS.bubbleFill.color.setHex(t.bubbleFill);
+    MATS.mosBubbleFill.color.setHex(t.mosBubbleFill);
 
-        MATS.subBlockFill.color.setHex(0xffffff);
-        MATS.subBlockFill.emissive.setHex(0x555555);
-        MATS.subGroupBorder.color.setHex(0x9ca3af);
+    MATS.pinBoxFill.color.setHex(t.pinFill);
+    MATS.pinBoxFill.emissive.setHex(0x000000);
+    MATS.pinBorder.color.setHex(t.pinBorder);
+    MATS.pinBorderHi.color.setHex(t.pinBorderHi);
 
-        MATS.cmosFrameFill.color.setHex(0x0f1115);
-        MATS.cmosFrameFill.opacity = 1.0;
-        MATS.cmosFrameBorder.color.setHex(0x9ca3af);
+    MATS.subBlockFill.color.setHex(t.subBlockFill);
+    MATS.subBlockFill.emissive.setHex(0x000000);
+    MATS.subGroupBorder.color.setHex(t.subGroupBorder);
 
-        MATS.mosChannelNeutral.color.setHex(0xffffff);
-        MATS.mosChannelOn.color.setHex(0xf87171);
-        MATS.mosChannelOff.color.setHex(0x6b7280);
-        MATS.gndDark.color.setHex(0xffffff);
-    } else {
-        MATS.wireNeutral.color.setHex(0x1f2937);
-        MATS.wireHigh.color.setHex(0xdc2626);
-        MATS.wireLow.color.setHex(0x1f2937);
+    MATS.cmosFrameFill.color.setHex(t.cmosFrameFill);
+    MATS.cmosFrameFill.opacity = 1.0;
+    MATS.cmosFrameBorder.color.setHex(t.cmosFrameBorder);
 
-        MATS.gateFill.color.setHex(0xffffff);
-        MATS.gateFill.emissive.setHex(0x000000);
-        MATS.gateOutline.color.setHex(0x111827);
-        MATS.bubbleFill.color.setHex(0xffffff);
-        MATS.mosBubbleFill.color.setHex(0xffffff);
-
-        MATS.pinBoxFill.color.setHex(0xffffff);
-        MATS.pinBoxFill.emissive.setHex(0x000000);
-        MATS.pinBorder.color.setHex(0x111827);
-        MATS.pinBorderHi.color.setHex(0xdc2626);
-
-        MATS.subBlockFill.color.setHex(0xf9fafb);
-        MATS.subBlockFill.emissive.setHex(0x000000);
-        MATS.subGroupBorder.color.setHex(0x6b7280);
-
-        MATS.cmosFrameFill.color.setHex(0xffffff);
-        MATS.cmosFrameFill.opacity = 1.0;
-        MATS.cmosFrameBorder.color.setHex(0x9ca3af);
-
-        MATS.mosChannelNeutral.color.setHex(0x111827);
-        MATS.mosChannelOn.color.setHex(0xdc2626);
-        MATS.mosChannelOff.color.setHex(0x9ca3af);
-        MATS.gndDark.color.setHex(0x111827);
-    }
+    MATS.mosChannelNeutral.color.setHex(t.mosNeutral);
+    MATS.mosChannelOn.color.setHex(t.mosOn);
+    MATS.mosChannelOff.color.setHex(t.mosOff);
+    MATS.gndDark.color.setHex(t.gnd);
 }
 
 export function getSignalMat(val) {
