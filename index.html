@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Visualizador Logisim · CMOS</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f172a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='7' width='10' height='10' rx='1'/%3E%3Cpath d='M9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4'/%3E%3C/svg%3E">
 
     <link rel="stylesheet" href="./css/styles.css">
 
@@ -253,6 +254,33 @@
                 </div>
             </div>
 
+            <!-- Engineering Metrics: Logical Depth & Propagation Delay -->
+            <div class="border border-gray-200 rounded p-3 bg-gray-50/70 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Métricas de Engenharia</h3>
+                    <span id="stat-seq-tag" class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-white border border-gray-200 text-gray-600">Combinacional</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="border border-gray-200 rounded p-2 bg-white">
+                        <div class="text-[10px] text-gray-500">Caminho Crítico</div>
+                        <div id="stat-critical-depth" class="font-mono-code text-base font-bold text-gray-900 mt-0.5">0 Δ</div>
+                        <div class="text-[9px] text-gray-400">Profundidade lógica</div>
+                    </div>
+                    <div class="border border-gray-200 rounded p-2 bg-white">
+                        <div class="text-[10px] text-gray-500">Atraso Est. (tpd)</div>
+                        <div id="stat-est-delay" class="font-mono-code text-base font-bold text-gray-900 mt-0.5">0 ps</div>
+                        <div id="stat-est-freq" class="text-[9px] text-gray-400">~35 ps / porta</div>
+                    </div>
+                </div>
+                <div id="stat-critical-path-str" class="font-mono-code text-[10px] text-gray-600 bg-white border border-gray-200 rounded px-2 py-1 truncate" title="Sequência de portas no caminho crítico">—</div>
+                <button id="btn-open-propagation-theory" class="w-full cad-btn py-1.5 px-2.5 rounded text-[11px] font-medium inline-flex items-center justify-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    <span>Teoria: Atraso &amp; Velocidade da Luz</span>
+                </button>
+            </div>
+
             <!-- Gate Breakdown Table -->
             <div>
                 <h3 class="text-[11px] font-semibold uppercase tracking-wider text-gray-500 mb-2">Detalhe por Porta Lógica</h3>
@@ -306,6 +334,7 @@
                 </div>
 
                 <div id="insp-metrics" class="grid grid-cols-3 gap-1.5 text-center"></div>
+                <div id="insp-clock-controls" class="hidden border border-gray-200 rounded p-3 bg-gray-50 space-y-3"></div>
 
                 <div class="border border-gray-200 rounded p-3 bg-white space-y-2">
                     <div class="text-[10px] uppercase tracking-wider text-gray-500 font-semibold">Saber Mais: Física e Funcionamento</div>
@@ -360,6 +389,7 @@
                     <button data-topic="gates" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">4. Portas Lógicas</button>
                     <button data-topic="memory" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">5. Tensão e Latch D</button>
                     <button data-topic="hierarchy" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">6. Sub-circuitos</button>
+                    <button data-topic="propagation" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">7. Atraso &amp; Luz</button>
                 </nav>
                 <div id="physics-content" class="flex-1 overflow-y-auto p-5 text-xs text-gray-700 leading-relaxed space-y-4 select-text"></div>
             </div>

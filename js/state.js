@@ -18,6 +18,8 @@ export const state = {
     clickableTransistors: [],
     clickableGates: [],
     clickableWires: [],
+    clickableClockControls: [],
+    draggingClockSlider: null,
     selectedHighlight: null,
     selectedItem: null,
 

@@ -12,6 +12,7 @@ import { getActiveTheme } from '../theme.js';
 import { createTextSprite, createWireSegment, addPolyline } from './primitives.js';
 import { buildSimpleGate } from './simpleView.js';
 import { computeStats } from '../ui/stats.js';
+import { getClockConfig, isClockRunning } from '../ui/clockManager.js';
 
 function addTerminalDot(group, x, z, val, baseR = 0.095) {
     const r = getSignalRadius(val, baseR);
@@ -332,10 +333,133 @@ export function buildPinOrAux(comp, overrideVal = null) {
         }
         return group;
     }
+    const isClock = comp.name === 'Clock';
     const isOut = comp.isOutput;
-    const isInput = (comp.name === 'Pin' && !isOut) || comp.name === 'Clock';
+    const isInput = (comp.name === 'Pin' && !isOut);
     const val = overrideVal !== null ? overrideVal : (state.simulator ? state.simulator.getPointValue(comp.loc) : 0);
     const isHigh = state.isInteractive && val === 1;
+    const theme = getActiveTheme();
+
+    if (isClock) {
+        const cfg = getClockConfig(comp.id);
+        const running = isClockRunning(comp.id);
+        const cx = -0.925;
+
+        const boxGeo = new THREE.BoxGeometry(1.85, 0.34, 1.85);
+        const box = new THREE.Mesh(boxGeo, MATS.pinBoxFill);
+        box.position.set(cx, 0.17, 0);
+        box.userData = { kind: 'clock', comp, isInput: true, val };
+        state.clickableGates.push(box);
+        group.add(box);
+
+        const edges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(boxGeo),
+            isHigh ? MATS.pinBorderHi : MATS.pinBorder
+        );
+        edges.position.copy(box.position);
+        group.add(edges);
+
+        // Símbolo de onda quadrada do Logisim (▁┌┐▁) na metade superior do bloco
+        const yWave = 0.37;
+        const wavePts = [
+            new THREE.Vector3(cx - 0.52, yWave, -0.02),
+            new THREE.Vector3(cx - 0.22, yWave, -0.02),
+            new THREE.Vector3(cx - 0.22, yWave, -0.56),
+            new THREE.Vector3(cx + 0.22, yWave, -0.56),
+            new THREE.Vector3(cx + 0.22, yWave, -0.02),
+            new THREE.Vector3(cx + 0.52, yWave, -0.02)
+        ];
+        const waveMat = isHigh ? MATS.pinBorderHi : MATS.gateOutline;
+        const waveLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(wavePts), waveMat);
+        waveLine.renderOrder = 4;
+        group.add(waveLine);
+
+        // 1) Botão clicável Play / Pause (▶ / ⏸) na metade inferior do bloco
+        const playBtnZ = 0.46;
+        const playIcon = running ? '⏸' : '▶';
+        const playColor = running ? theme.textHigh : theme.textPrimary;
+        const playSprite = createTextSprite(playIcon, playColor, 26, 0.62);
+        playSprite.position.set(cx, 0.54, playBtnZ);
+        playSprite.renderOrder = 5;
+        group.add(playSprite);
+
+        const playHit = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.72), MATS.hitBoxInvisible);
+        playHit.position.set(cx, 0.35, playBtnZ);
+        playHit.userData = { kind: 'clockPlayBtn', comp };
+        state.clickableClockControls.push(playHit);
+        group.add(playHit);
+
+        // 2) Mini slider de velocidade logo abaixo do Clock (0.25 Hz -> 5 Hz)
+        const sliderZ = 1.32;
+        const sliderW = 1.75;
+        const minX = cx - sliderW / 2;
+        const maxX = cx + sliderW / 2;
+        const minHz = 0.25;
+        const maxHz = 5.0;
+        const t = Math.min(1, Math.max(0, (cfg.freqHz - minHz) / (maxHz - minHz)));
+        const knobX = minX + t * sliderW;
+
+        // Calha de fundo do slider
+        const trackMesh = new THREE.Mesh(new THREE.BoxGeometry(sliderW, 0.04, 0.12), MATS.mosChannelOff);
+        trackMesh.position.set(cx, 0.08, sliderZ);
+        trackMesh.renderOrder = 3;
+        group.add(trackMesh);
+
+        // Preenchimento ativo do slider
+        const fillW = Math.max(0.06, knobX - minX);
+        const fillMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(fillW, 0.05, 0.12),
+            running ? MATS.wireHigh : MATS.wireNeutral
+        );
+        fillMesh.position.set(minX + fillW / 2, 0.09, sliderZ);
+        fillMesh.renderOrder = 4;
+        group.add(fillMesh);
+
+        // Botão (knob) do slider
+        const knobGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.12, 16);
+        const knobMesh = new THREE.Mesh(knobGeo, running ? MATS.wireHigh : MATS.pinBoxFill);
+        knobMesh.position.set(knobX, 0.14, sliderZ);
+        knobMesh.renderOrder = 5;
+        group.add(knobMesh);
+
+        const knobOutline = new THREE.LineSegments(
+            new THREE.EdgesGeometry(knobGeo, 35),
+            running ? MATS.pinBorderHi : MATS.pinBorder
+        );
+        knobOutline.position.copy(knobMesh.position);
+        knobOutline.renderOrder = 5;
+        group.add(knobOutline);
+
+        // Hitbox interativa do slider (suporta clique e arrasto)
+        const sliderHit = new THREE.Mesh(new THREE.BoxGeometry(sliderW + 0.35, 0.45, 0.52), MATS.hitBoxInvisible);
+        sliderHit.position.set(cx, 0.22, sliderZ);
+        sliderHit.userData = {
+            kind: 'clockSlider',
+            comp,
+            minX,
+            maxX,
+            minHz,
+            maxHz,
+            parentGroup: group
+        };
+        state.clickableClockControls.push(sliderHit);
+        group.add(sliderHit);
+
+        // Texto da velocidade por baixo do slider (ex: "1 Hz", "2.5 Hz")
+        const freqText = `${Number(cfg.freqHz.toFixed(2))} Hz`;
+        const freqSprite = createTextSprite(freqText, theme.textSecondary, 18, 0.50);
+        freqSprite.position.set(cx, 0.45, sliderZ + 0.46);
+        freqSprite.renderOrder = 5;
+        group.add(freqSprite);
+
+        // Etiqueta superior do Clock
+        const lblText = comp.label || 'CLK';
+        const lbl = createTextSprite(lblText, theme.textPrimary, 26, 0.90);
+        lbl.position.set(cx, 0.55, -1.50);
+        group.add(lbl);
+
+        return group;
+    }
 
     if (isOut) {
         const cylGeo = new THREE.CylinderGeometry(0.95, 0.95, 0.32, 24);
@@ -363,7 +487,6 @@ export function buildPinOrAux(comp, overrideVal = null) {
     }
 
     const valStr = state.isInteractive ? String(val) : (isOut ? '0' : '1');
-    const theme = getActiveTheme();
     const valSprite = createTextSprite(valStr, isHigh ? theme.textHigh : theme.textPrimary, 40, 1.05);
     valSprite.position.set(-0.95, 0.55, 0);
     group.add(valSprite);

@@ -315,6 +315,78 @@ export class CircuitSimulator {
         return { inputs, outputs };
     }
 
+
+    /**
+     * Calcula a profundidade lógica (caminho crítico em número de portas) do circuito.
+     * Em circuitos sequenciais (com realimentação), quebra ciclos automaticamente durante o DFS
+     * para devolver o maior caminho acíclico simples (em unidades de atraso Δ).
+     */
+    computeCriticalPath() {
+        const totalGates = this.flatGates.length;
+        if (totalGates === 0) {
+            return { depth: 0, isSequential: false, pathNames: [], estDelayPs: 0, maxFreqGhz: null };
+        }
+
+        const netToGate = new Map();
+        this.flatGates.forEach((g) => {
+            if (g.outNet) netToGate.set(g.outNet, g);
+        });
+
+        const isSequential = this.hasFeedbackCycle();
+        const memo = new Map();
+
+        const dfsDepth = (gate, visiting) => {
+            if (memo.has(gate.fullId)) return memo.get(gate.fullId);
+            visiting.add(gate.fullId);
+
+            let bestPrevDepth = 0;
+            let bestPrevPath = [];
+
+            for (const inNet of gate.inNets) {
+                const srcGate = netToGate.get(inNet);
+                if (!srcGate || visiting.has(srcGate.fullId)) continue;
+                const res = dfsDepth(srcGate, visiting);
+                if (res.depth > bestPrevDepth) {
+                    bestPrevDepth = res.depth;
+                    bestPrevPath = res.path;
+                }
+            }
+
+            visiting.delete(gate.fullId);
+            const result = {
+                depth: bestPrevDepth + 1,
+                path: [...bestPrevPath, gate.comp.name.replace(' Gate', '')]
+            };
+            // Só faz memoização fora de ciclos ativos para garantir exatidão
+            if (visiting.size === 0 || !isSequential) {
+                memo.set(gate.fullId, result);
+            }
+            return result;
+        };
+
+        let maxDepth = 0;
+        let bestPath = [];
+        for (const g of this.flatGates) {
+            const res = dfsDepth(g, new Set());
+            if (res.depth > maxDepth) {
+                maxDepth = res.depth;
+                bestPath = res.path;
+            }
+        }
+
+        // Estimativa didática: ~35 ps por porta CMOS típica (ex: processo ~28-65nm)
+        const estDelayPs = maxDepth * 35;
+        const maxFreqGhz = estDelayPs > 0 ? +(1000 / estDelayPs).toFixed(2) : null;
+
+        return {
+            depth: maxDepth,
+            isSequential,
+            pathNames: bestPath,
+            estDelayPs,
+            maxFreqGhz
+        };
+    }
+
     hasFeedbackCycle() {
         const netToGate = new Map();
         this.flatGates.forEach(g => netToGate.set(g.outNet, g.fullId));

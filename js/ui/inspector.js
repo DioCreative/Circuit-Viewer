@@ -6,6 +6,8 @@ import { renderActiveCircuit } from '../render/renderer.js';
 import { recordTimingSample } from './timingDiagram.js';
 import { renderTruthTable } from './truthTable.js';
 import { setViewMode } from './controls.js';
+import { getClockConfig, toggleClockRun, setClockFreq, tickClockOnce } from './clockManager.js';
+import { toggleInteractiveMode } from './controls.js';
 
 
 function buildGateSymbolSVG(name) {
@@ -139,7 +141,124 @@ export function showInspectorFor(data, switchTab = true) {
     const metricsEl = document.getElementById('insp-metrics');
     const physEl = document.getElementById('insp-physics-text');
 
-    if (data.kind === 'transistor') {
+    const clockControlsEl = document.getElementById('insp-clock-controls');
+    if (clockControlsEl) {
+        clockControlsEl.classList.add('hidden');
+        clockControlsEl.innerHTML = '';
+    }
+
+    if (data.kind === 'clock') {
+        const comp = data.comp;
+        const cfg = getClockConfig(comp.id);
+        const liveVal = state.simulator ? state.simulator.getPointValue(comp.loc) : (data.val || 0);
+        const periodMs = Math.round(1000 / cfg.freqHz);
+
+        document.getElementById('insp-category').textContent = 'Gerador de Relógio (Clock)';
+        document.getElementById('insp-title').textContent = comp.label ? `Clock · ${comp.label}` : 'Clock (Sinal Periódico)';
+        document.getElementById('insp-live-state').textContent = state.isInteractive
+            ? `Estado atual: ${liveVal ? 'HIGH (1 / +3.3V)' : 'LOW (0 / 0V)'} · ${cfg.running ? 'A correr' : 'Em pausa'}`
+            : 'Modo Interativo desligado (carrega em Play ou +1 Pulso para ativar)';
+
+        document.getElementById('insp-metrics').innerHTML = `
+            <div class="border border-gray-200 rounded p-2 bg-white">
+                <div class="text-[10px] text-gray-500">Frequência</div>
+                <div id="insp-clk-freq-val" class="font-mono-code text-xs font-bold text-gray-900">${cfg.freqHz} Hz</div>
+            </div>
+            <div class="border border-gray-200 rounded p-2 bg-white">
+                <div class="text-[10px] text-gray-500">Período (T)</div>
+                <div id="insp-clk-period-val" class="font-mono-code text-xs font-bold text-gray-900">${periodMs} ms</div>
+            </div>
+            <div class="border border-gray-200 rounded p-2 bg-white">
+                <div class="text-[10px] text-gray-500">Saída</div>
+                <div id="insp-clk-out-val" class="font-mono-code text-xs font-bold ${liveVal && state.isInteractive ? 'text-red-600' : 'text-gray-900'}">${liveVal}</div>
+            </div>
+        `;
+
+        document.getElementById('insp-physics-text').textContent =
+            'O Clock gera uma onda quadrada periódica (alternando entre 0V e +3.3V) que sincroniza circuitos sequenciais como Latches, Flip-Flops e Contadores. A frequência (f = 1/T) define quantos ciclos completos ocorrem por segundo.';
+        state.currentGuideTopic = 'propagation';
+
+        if (clockControlsEl) {
+            clockControlsEl.classList.remove('hidden');
+            clockControlsEl.innerHTML = `
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-gray-500">Controlo do Clock</div>
+                <div class="flex gap-2">
+                    <button id="btn-clk-play" class="flex-1 ${cfg.running ? 'interactive-on' : 'cad-btn-active'} py-1.5 px-3 rounded text-xs font-semibold">
+                        ${cfg.running ? '⏸ Pausar' : '▶ Iniciar'}
+                    </button>
+                    <button id="btn-clk-tick" class="cad-btn py-1.5 px-3 rounded text-xs font-mono-code font-semibold" title="Alternar 1 transição manualmente">
+                        +1 Pulso
+                    </button>
+                </div>
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="text-gray-600 font-medium">Velocidade (Hz)</span>
+                        <span id="lbl-clk-slider" class="font-mono-code font-semibold text-gray-900">${cfg.freqHz} Hz</span>
+                    </div>
+                    <input id="inp-clk-freq" type="range" min="0.25" max="5" step="0.25" value="${cfg.freqHz}" class="w-full cursor-pointer">
+                    <div class="grid grid-cols-4 gap-1 pt-0.5">
+                        <button data-hz="0.5" class="clk-preset cad-btn py-1 rounded text-[10px] font-mono-code">0.5 Hz</button>
+                        <button data-hz="1" class="clk-preset cad-btn py-1 rounded text-[10px] font-mono-code">1 Hz</button>
+                        <button data-hz="2" class="clk-preset cad-btn py-1 rounded text-[10px] font-mono-code">2 Hz</button>
+                        <button data-hz="4" class="clk-preset cad-btn py-1 rounded text-[10px] font-mono-code">4 Hz</button>
+                    </div>
+                </div>
+            `;
+
+            const refreshLiveReadout = () => {
+                const v = state.simulator ? state.simulator.getPointValue(comp.loc) : 0;
+                const c = getClockConfig(comp.id);
+                const stateEl = document.getElementById('insp-live-state');
+                const outEl = document.getElementById('insp-clk-out-val');
+                if (stateEl) {
+                    stateEl.textContent = `Estado atual: ${v ? 'HIGH (1 / +3.3V)' : 'LOW (0 / 0V)'} · ${c.running ? 'A correr' : 'Em pausa'}`;
+                }
+                if (outEl) {
+                    outEl.textContent = String(v);
+                    outEl.className = `font-mono-code text-xs font-bold ${v ? 'text-red-600' : 'text-gray-900'}`;
+                }
+            };
+
+            const ensureInteractive = () => {
+                if (!state.isInteractive) toggleInteractiveMode();
+            };
+
+            document.getElementById('btn-clk-play')?.addEventListener('click', () => {
+                ensureInteractive();
+                const nowRunning = toggleClockRun(comp.id, refreshLiveReadout);
+                const btn = document.getElementById('btn-clk-play');
+                if (btn) {
+                    btn.textContent = nowRunning ? '⏸ Pausar' : '▶ Iniciar';
+                    btn.className = `flex-1 ${nowRunning ? 'interactive-on' : 'cad-btn-active'} py-1.5 px-3 rounded text-xs font-semibold`;
+                }
+                refreshLiveReadout();
+            });
+
+            document.getElementById('btn-clk-tick')?.addEventListener('click', () => {
+                ensureInteractive();
+                tickClockOnce(comp.id, refreshLiveReadout);
+            });
+
+            const updateFreq = (hz) => {
+                const applied = setClockFreq(comp.id, hz, refreshLiveReadout);
+                const slider = document.getElementById('inp-clk-freq');
+                const lbl = document.getElementById('lbl-clk-slider');
+                const fVal = document.getElementById('insp-clk-freq-val');
+                const pVal = document.getElementById('insp-clk-period-val');
+                if (slider) slider.value = String(applied);
+                if (lbl) lbl.textContent = `${applied} Hz`;
+                if (fVal) fVal.textContent = `${applied} Hz`;
+                if (pVal) pVal.textContent = `${Math.round(1000 / applied)} ms`;
+            };
+
+            document.getElementById('inp-clk-freq')?.addEventListener('input', (e) => updateFreq(e.target.value));
+            clockControlsEl.querySelectorAll('.clk-preset').forEach((btn) => {
+                btn.addEventListener('click', () => updateFreq(btn.dataset.hz));
+            });
+        }
+        return;
+    }
+    else if (data.kind === 'transistor') {
         const isPMOS = data.mosType === 'PMOS';
         state.currentGuideTopic = isPMOS ? 'pmos' : 'nmos';
         catEl.textContent = isPMOS ? 'Transístor PMOS (Pull-Up)' : 'Transístor NMOS (Pull-Down)';

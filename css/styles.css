@@ -1,3 +1,5 @@
+@import "tailwindcss";
+
 /* Classic CAD Styling for Logisim · CMOS (Light & Dark Themes) */
 :root {
     --ui-bg: #ffffff;

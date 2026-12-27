@@ -9,6 +9,7 @@ import { setSidebarTab, openPhysicsModal, selectPhysicsTopic } from './inspector
 import { renderTruthTable } from './truthTable.js';
 import { recordTimingSample, updateTimingDockLayout } from './timingDiagram.js';
 import { stopSlowMoPropagation, advanceSlowMoStep, toggleSlowMo } from './slowMo.js';
+import { stopAllClocks } from './clockManager.js';
 import { exportState, updateExportModalUI, openExportModal, executeExport } from './exportModal.js';
 import { settings, bindSettingsUI, saveSettings } from './settings.js';
 
@@ -22,6 +23,7 @@ export function showToast(msg) {
 
 export function loadXMLString(xmlText, sourceName = '') {
     try {
+        stopAllClocks();
         stopSlowMoPropagation(false);
         const circuits = parseLogisimXML(xmlText, state.externalLibraries);
         state.loadedCircuits = circuits;
@@ -192,6 +194,7 @@ export function toggleInteractiveMode() {
         hint.classList.add('hidden');
         slowMoControls.classList.add('hidden');
         slowMoControls.classList.remove('inline-flex');
+        stopAllClocks();
         if (state.isSlowMo) toggleSlowMo();
     }
     updateTimingDockLayout();
@@ -235,6 +238,7 @@ export function bindUI() {
     });
 
     document.getElementById('circuit-select').addEventListener('change', (e) => {
+        stopAllClocks();
         stopSlowMoPropagation(false);
         state.activeCircuitIndex = parseInt(e.target.value, 10) || 0;
         state.simulator = new CircuitSimulator(state.loadedCircuits[state.activeCircuitIndex]);
@@ -303,6 +307,7 @@ export function bindUI() {
     // Physics Modal events
     document.getElementById('btn-open-physics').addEventListener('click', () => openPhysicsModal('nmos'));
     document.getElementById('btn-insp-open-guide').addEventListener('click', () => openPhysicsModal(state.currentGuideTopic));
+    document.getElementById('btn-open-propagation-theory')?.addEventListener('click', () => openPhysicsModal('propagation'));
     document.getElementById('btn-close-physics').addEventListener('click', () => {
         document.getElementById('physics-modal').classList.add('hidden');
     });

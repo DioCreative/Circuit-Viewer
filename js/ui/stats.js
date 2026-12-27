@@ -1,5 +1,6 @@
 import { getCircuitByName, isSubcircuitComp, getGateCMOSInfo } from '../core/gateMetadata.js';
 import { showInspectorFor } from './inspector.js';
+import { state } from '../state.js';
 
 export function computeStats(circuit, visited = new Set()) {
     let totalPMOS = 0, totalNMOS = 0, totalGates = 0, inputPins = 0, outputPins = 0, subcircuitCount = 0;
@@ -92,4 +93,28 @@ export function updateStatsUI(stats) {
         });
         tbody.appendChild(tr);
     });
+
+    // Métricas de Engenharia (Caminho Crítico & Atraso de Propagação)
+    const depthEl = document.getElementById('stat-critical-depth');
+    const delayEl = document.getElementById('stat-est-delay');
+    const freqEl = document.getElementById('stat-est-freq');
+    const pathEl = document.getElementById('stat-critical-path-str');
+    const seqTag = document.getElementById('stat-seq-tag');
+
+    if (depthEl && state.simulator && typeof state.simulator.computeCriticalPath === 'function') {
+        const cp = state.simulator.computeCriticalPath();
+        depthEl.textContent = `${cp.depth} Δ`;
+        delayEl.textContent = `${cp.estDelayPs} ps`;
+        if (freqEl) {
+            freqEl.textContent = cp.maxFreqGhz ? `f_max ≈ ${cp.maxFreqGhz} GHz` : '~35 ps / porta';
+        }
+        if (pathEl) {
+            const pathText = cp.pathNames.length > 0 ? cp.pathNames.join(' → ') : 'Sem portas lógicas';
+            pathEl.textContent = pathText;
+            pathEl.title = `Caminho crítico: ${pathText}`;
+        }
+        if (seqTag) {
+            seqTag.textContent = cp.isSequential ? 'Sequencial' : 'Combinacional';
+        }
+    }
 }

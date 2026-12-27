@@ -13,6 +13,8 @@ import { showInspectorFor } from '../ui/inspector.js';
 import { recordTimingSample } from '../ui/timingDiagram.js';
 import { renderTruthTable } from '../ui/truthTable.js';
 import { startSlowMoPropagation } from '../ui/slowMo.js';
+import { toggleClockRun, setClockFreq } from '../ui/clockManager.js';
+import { toggleInteractiveMode } from '../ui/controls.js';
 
 
 /**
@@ -124,6 +126,7 @@ export function renderActiveCircuit(autoFit = false) {
     state.clickableTransistors = [];
     state.clickableGates = [];
     state.clickableWires = [];
+    state.clickableClockControls = [];
 
     const stats = computeStats(circuit);
     const subBadge = document.getElementById('subcircuit-badge');
@@ -384,10 +387,58 @@ export function updatePointer(e) {
     state.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 }
 
-export function onCanvasHover(e) {
+
+const _dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _dragHit = new THREE.Vector3();
+
+function applyClockSliderFromPointer(sliderObj, e) {
+    if (!sliderObj || !sliderObj.userData) return;
+    const { comp, minX, maxX, minHz, maxHz, parentGroup } = sliderObj.userData;
     updatePointer(e);
     state.raycaster.setFromCamera(state.pointer, state.camera);
+    if (!state.raycaster.ray.intersectPlane(_dragPlane, _dragHit)) return;
+
+    const localPt = parentGroup.worldToLocal(_dragHit.clone());
+    const t = Math.min(1, Math.max(0, (localPt.x - minX) / Math.max(0.001, maxX - minX)));
+    const rawHz = minHz + t * (maxHz - minHz);
+    const snappedHz = Math.round(rawHz * 4) / 4; // passos de 0.25 Hz
+
+    setClockFreq(comp.id, snappedHz);
+    renderActiveCircuit(false);
+}
+
+export function onCanvasPointerDown(e) {
+    state.pointerDownPos = { x: e.clientX, y: e.clientY };
+    updatePointer(e);
+    state.raycaster.setFromCamera(state.pointer, state.camera);
+    const clkHits = state.raycaster.intersectObjects(state.clickableClockControls, false);
+    if (clkHits.length > 0 && clkHits[0].object.userData?.kind === 'clockSlider') {
+        state.draggingClockSlider = clkHits[0].object;
+        if (state.controls) state.controls.enabled = false;
+        applyClockSliderFromPointer(state.draggingClockSlider, e);
+    }
+}
+
+export function onCanvasHover(e) {
+    if (state.draggingClockSlider) {
+        state.renderer.domElement.style.cursor = 'ew-resize';
+        applyClockSliderFromPointer(state.draggingClockSlider, e);
+        return;
+    }
+    updatePointer(e);
+    state.raycaster.setFromCamera(state.pointer, state.camera);
+    const clkCtrlHits = state.raycaster.intersectObjects(state.clickableClockControls, false);
+    if (clkCtrlHits.length > 0) {
+        const k = clkCtrlHits[0].object.userData?.kind;
+        state.renderer.domElement.style.cursor = k === 'clockSlider' ? 'ew-resize' : 'pointer';
+        return;
+    }
     if (state.isInteractive && state.raycaster.intersectObjects(state.clickableInputs, false).length > 0) {
+        state.renderer.domElement.style.cursor = 'pointer';
+        return;
+    }
+    const gateHover = state.raycaster.intersectObjects(state.clickableGates, false);
+    if (gateHover.length > 0 && gateHover[0].object.userData?.kind === 'clock') {
         state.renderer.domElement.style.cursor = 'pointer';
         return;
     }
@@ -400,10 +451,31 @@ export function onCanvasHover(e) {
 }
 
 export function onCanvasClick(e) {
+    if (state.draggingClockSlider) {
+        state.draggingClockSlider = null;
+        if (state.controls) state.controls.enabled = true;
+        return;
+    }
     if (Math.hypot(e.clientX - state.pointerDownPos.x, e.clientY - state.pointerDownPos.y) > 5) return;
 
     updatePointer(e);
     state.raycaster.setFromCamera(state.pointer, state.camera);
+
+    // 0. Check direct Clock Play/Pause button or Slider click
+    const clkHits = state.raycaster.intersectObjects(state.clickableClockControls, false);
+    if (clkHits.length > 0) {
+        const ud = clkHits[0].object.userData;
+        if (ud.kind === 'clockPlayBtn' && ud.comp) {
+            if (!state.isInteractive) toggleInteractiveMode();
+            toggleClockRun(ud.comp.id);
+            renderActiveCircuit(false);
+            return;
+        }
+        if (ud.kind === 'clockSlider') {
+            applyClockSliderFromPointer(clkHits[0].object, e);
+            return;
+        }
+    }
 
     // 1. If Interactive Mode is ON, toggle Input Pin (keep current sidebar tab active)
     if (state.isInteractive && state.simulator) {

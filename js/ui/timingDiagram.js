@@ -14,7 +14,11 @@ export function recordTimingSample(reset = false) {
         values.set(p.id, v);
     });
 
-    const step = state.timingHistory.length === 0 ? 0 : state.timingHistory[state.timingHistory.length - 1].step + 1;
+    const MAX_STEP = 9999; // INT32_MAX - 1 (ou usa 9999 para etiquetas sempre curtas)
+    const step = state.timingHistory.length === 0
+        ? 0
+        : (state.timingHistory[state.timingHistory.length - 1].step + 1) % (MAX_STEP + 1);
+
     state.timingHistory.push({ step, values });
     if (state.timingHistory.length > 28) state.timingHistory.shift();
 

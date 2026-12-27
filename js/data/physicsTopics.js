@@ -162,5 +162,29 @@ export const PHYSICS_TOPICS = {
         </ul>
         <h4 class="font-bold text-gray-900 mt-3">Como funciona a Vista Completa?</h4>
         <p>Quando ativa a <strong>Vista Completa</strong>, a aplicação executa um processo chamado <em>flattening</em> (aplanamento de netlist): substitui recursivamente cada bloco de sub-circuito pelas suas portas internas reais e aplica um algoritmo de <strong>auto-organização topológica por camadas</strong>, separando ciclos de realimentação e roteando todos os cabos sem sobreposições.</p>
-    `
+    `,
+    propagation: {
+        title: '7. Atraso de Propagação & Limite da Velocidade da Luz',
+        html: `
+            <p>Nenhum circuito digital comuta instantaneamente. Entre o momento em que uma entrada muda (0 → 1) e o instante em que a saída estabiliza, existe sempre um tempo físico chamado <strong>atraso de propagação (<em>t<sub>pd</sub></em>)</strong>.</p>
+
+            <div class="border border-gray-200 rounded p-3 bg-gray-50 space-y-1.5">
+                <div class="font-semibold text-gray-900">1. Porque é que cada porta CMOS demora tempo?</div>
+                <p>A porta (<em>Gate</em>) de cada MOSFET atua como um minúsculo <strong>condensador</strong> separado do canal por uma camada isolante de óxido. Para comutar a porta seguinte, os transístores atuais têm de carregar ou descarregar essa capacitância através da sua resistência interna (<em>atraso RC</em>). Num processo CMOS moderno, cada porta demora dezenas de <strong>picossegundos (ps)</strong> — 1 ps = 10<sup>-12</sup> s.</p>
+            </div>
+
+            <div class="border border-gray-200 rounded p-3 bg-gray-50 space-y-1.5">
+                <div class="font-semibold text-gray-900">2. Profundidade Lógica e Caminho Crítico</div>
+                <p>Num circuito com várias portas em cascata, o sinal tem de atravessar o percurso mais longo entre qualquer entrada e saída — o <strong>caminho crítico</strong> (medido em unidades <strong>Δ</strong>, ou número de portas). É este caminho que dita a <strong>frequência máxima de relógio</strong> (<em>f<sub>max</sub> ≈ 1 / t<sub>pd,total</sub></em>) a que um processador pode trabalhar sem corromper dados.</p>
+            </div>
+
+            <div class="border border-gray-200 rounded p-3 bg-gray-50 space-y-1.5">
+                <div class="font-semibold text-gray-900">3. O Limite Físico: Velocidade da Luz</div>
+                <p>Mesmo que os transístores fossem infinitamente rápidos, os sinais elétricos nos fios nunca podem ultrapassar a <strong>velocidade da luz no vácuo</strong> (<em>c ≈ 30 cm/ns</em>). Dentro de pistas de cobre em placas de circuito (FR4) ou interligações de silício, a onda eletromagnética viaja ainda mais devagar: cerca de <strong>15 a 20 cm por nanossegundo</strong>.</p>
+                <p class="mt-1">Num CPU a <strong>3 GHz</strong>, cada ciclo de relógio dura apenas <strong>333 ps</strong>. Nesse intervalo, a luz percorre no máximo ~10 cm no vácuo — e apenas <strong>~5 a 6 cm</strong> dentro do chip. É por isso que os processadores modernos têm de ser tão compactos e usar arquiteturas em <em>pipeline</em>.</p>
+            </div>
+
+            <p class="text-[11px] text-gray-500"><strong>Dica:</strong> Ativa o <strong>Modo Interativo</strong> e a <strong>Câmara Lenta</strong> na barra superior para observar a onda de propagação a avançar exatamente 1Δ de cada vez ao longo do caminho crítico.</p>
+        `
+    }
 };

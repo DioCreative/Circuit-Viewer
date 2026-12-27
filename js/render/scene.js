@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { state } from '../state.js';
 import { drawTimingDiagram } from '../ui/timingDiagram.js';
-import { onCanvasClick, onCanvasHover } from './renderer.js';
+import { onCanvasClick, onCanvasHover, onCanvasPointerDown } from './renderer.js';
 import { THEMES } from '../theme.js';
 
 const ORTHO_FRUSTUM = 50;
@@ -80,9 +80,7 @@ export function initThree() {
     state.scene.add(state.darkGridHelper);
 
     window.addEventListener('resize', onWindowResize);
-    state.renderer.domElement.addEventListener('pointerdown', (e) => {
-        state.pointerDownPos = { x: e.clientX, y: e.clientY };
-    });
+    state.renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown);
     state.renderer.domElement.addEventListener('pointerup', onCanvasClick);
     state.renderer.domElement.addEventListener('pointermove', onCanvasHover);
 }
