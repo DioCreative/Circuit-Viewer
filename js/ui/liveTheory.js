@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { state } from '../state.js';
 import { getActiveTheme } from '../theme.js';
+import { LIVE_THEORY_TEXTS } from '../data/theoryContent.js';
 import { createTextSprite } from '../render/primitives.js';
 
 /**
@@ -49,61 +50,43 @@ function getGateBooleanInfo(gateType, inCount, inVals, outVal, isInteractive) {
 
     let formulaHTML = `Y = f(${vars.join(', ')})`;
     let evalHTML = '';
-    let pullUpDesc = '';
-    let pullDownDesc = '';
+    const gateCopy = LIVE_THEORY_TEXTS.gates[gateType] || LIVE_THEORY_TEXTS.gates.DEFAULT;
+    const pullUpDesc = gateCopy.pullUp;
+    const pullDownDesc = gateCopy.pullDown;
 
     switch (gateType) {
         case 'NOT':
             formulaHTML = `Y = <span class="inline-block border-t border-current leading-none pt-[1px]">A</span>`;
             if (valsKnown) evalHTML = `¬(${fmtVal(inVals[0])}) = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Entrada A = 0 liga o PMOS superior, fechando o caminho direto de VDD (+3.3V) até à saída Y.';
-            pullDownDesc = 'Entrada A = 1 liga o NMOS inferior, fechando o caminho da saída Y até à massa GND (0V).';
             break;
         case 'BUFFER':
             formulaHTML = `Y = A`;
             if (valsKnown) evalHTML = `${fmtVal(inVals[0])} = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Dois inversores em cascata: o 2.º estágio fecha o PMOS de VDD (+3.3V) até Y.';
-            pullDownDesc = 'Dois inversores em cascata: o 2.º estágio fecha o NMOS de Y até GND (0V).';
             break;
         case 'NAND':
             formulaHTML = `Y = <span class="inline-block border-t border-current leading-none pt-[1px]">${joinVars(' · ')}</span>`;
             if (valsKnown) evalHTML = `¬(${joinVals(' · ')}) = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Pelo menos uma entrada está a 0: um ou mais PMOS em paralelo conduzem, ligando VDD (+3.3V) à saída Y.';
-            pullDownDesc = 'Todas as entradas estão a 1: todos os NMOS em série conduzem em simultâneo, drenando a saída Y para GND (0V).';
             break;
         case 'AND':
             formulaHTML = `Y = ${joinVars(' · ')}`;
             if (valsKnown) evalHTML = `${joinVals(' · ')} = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Estágio NAND desce a 0 (NMOS em série ON) e o Inversor final fecha o PMOS, ligando VDD (+3.3V) até Y.';
-            pullDownDesc = 'Estágio NAND fica a 1 (PMOS em paralelo ON) e o Inversor final fecha o NMOS, ligando Y até GND (0V).';
             break;
         case 'NOR':
             formulaHTML = `Y = <span class="inline-block border-t border-current leading-none pt-[1px]">${joinVars(' + ')}</span>`;
             if (valsKnown) evalHTML = `¬(${joinVals(' + ')}) = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Todas as entradas estão a 0: todos os PMOS em série conduzem, ligando VDD (+3.3V) até à saída Y.';
-            pullDownDesc = 'Pelo menos uma entrada está a 1: um ou mais NMOS em paralelo conduzem, drenando Y para GND (0V).';
             break;
         case 'OR':
             formulaHTML = `Y = ${joinVars(' + ')}`;
             if (valsKnown) evalHTML = `${joinVals(' + ')} = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Estágio NOR desce a 0 (NMOS em paralelo ON) e o Inversor final fecha o PMOS, ligando VDD (+3.3V) até Y.';
-            pullDownDesc = 'Estágio NOR fica a 1 (PMOS em série ON) e o Inversor final fecha o NMOS, ligando Y até GND (0V).';
             break;
         case 'XOR':
             formulaHTML = `Y = ${joinVars(' ⊕ ')}`;
             if (valsKnown) evalHTML = `${joinVals(' ⊕ ')} = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Entradas com paridade ímpar de 1s: a rede Pull-Up (PMOS) fecha o caminho de VDD (+3.3V) até Y.';
-            pullDownDesc = 'Entradas com paridade par de 1s: a rede Pull-Down (NMOS) fecha o caminho de Y até GND (0V).';
             break;
         case 'XNOR':
             formulaHTML = `Y = <span class="inline-block border-t border-current leading-none pt-[1px]">${joinVars(' ⊕ ')}</span>`;
             if (valsKnown) evalHTML = `¬(${joinVals(' ⊕ ')}) = ${fmtVal(outVal)}`;
-            pullUpDesc = 'Entradas com paridade par: a rede Pull-Up (PMOS) fecha o caminho de VDD (+3.3V) até Y.';
-            pullDownDesc = 'Entradas com paridade ímpar: a rede Pull-Down (NMOS) fecha o caminho de Y até GND (0V).';
             break;
-        default:
-            pullUpDesc = 'Rede Pull-Up (PMOS) ativa: caminho fechado de VDD (+3.3V) até à saída.';
-            pullDownDesc = 'Rede Pull-Down (NMOS) ativa: caminho fechado da saída até GND (0V).';
     }
 
     return { formulaHTML, evalHTML, pullUpDesc, pullDownDesc };
@@ -352,18 +335,8 @@ export function renderLiveTheoryFor(item) {
                 : `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded border border-gray-300 text-gray-500">CORTE (Circuito Aberto)</span>`
             );
 
-        const detailText = !isInteractive
-            ? (isPMOS
-                ? 'Este PMOS pertence à rede Pull-Up (ligada a VDD). Conduz quando a Gate recebe 0 (0V).'
-                : 'Este NMOS pertence à rede Pull-Down (ligada a GND). Conduz quando a Gate recebe 1 (+3.3V).')
-            : (isOn
-                ? (isPMOS
-                    ? 'A Gate está a 0V (LOW): formou-se um canal P condutor que fecha o caminho a partir de VDD (+3.3V).'
-                    : 'A Gate está a +3.3V (HIGH): formou-se um canal N condutor que fecha o caminho para GND (0V).')
-                : (isPMOS
-                    ? 'A Gate está a +3.3V (HIGH): o canal P está bloqueado (corte), impedindo corrente vinda de VDD.'
-                    : 'A Gate está a 0V (LOW): o canal N está bloqueado (corte), isolando a saída da massa GND.')
-            );
+        const txCopy = isPMOS ? LIVE_THEORY_TEXTS.transistors.pmos : LIVE_THEORY_TEXTS.transistors.nmos;
+        const detailText = !isInteractive ? txCopy.static : (isOn ? txCopy.on : txCopy.off);
 
         box.innerHTML = `
             <div class="flex items-center justify-between gap-2">

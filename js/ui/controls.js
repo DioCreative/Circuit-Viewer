@@ -5,7 +5,8 @@ import { normalizeLibFilename, resolveCircuitSubcircuits } from '../core/gateMet
 import { CircuitSimulator } from '../core/simulator.js';
 import { renderActiveCircuit } from '../render/renderer.js';
 import { fitCameraToCircuit } from '../render/scene.js';
-import { setSidebarTab, openPhysicsModal, selectPhysicsTopic } from './inspector.js';
+import { setSidebarTab } from './inspector.js';
+import { openTheoryModal, closeTheoryModal, bindTheoryModalUI } from './theoryModal.js';
 import { renderTruthTable } from './truthTable.js';
 import { recordTimingSample, updateTimingDockLayout } from './timingDiagram.js';
 import { stopSlowMoPropagation, advanceSlowMoStep, toggleSlowMo } from './slowMo.js';
@@ -307,19 +308,9 @@ export function bindUI() {
     bindSettingsUI();
     bindKeybindsSettingsUI();
 
-    // Physics Modal events
-    document.getElementById('btn-open-physics').addEventListener('click', () => openPhysicsModal('nmos'));
-    document.getElementById('btn-insp-open-guide').addEventListener('click', () => openPhysicsModal(state.currentGuideTopic));
-    document.getElementById('btn-open-propagation-theory')?.addEventListener('click', () => openPhysicsModal('propagation'));
-    document.getElementById('btn-close-physics').addEventListener('click', () => {
-        document.getElementById('physics-modal').classList.add('hidden');
-    });
-    document.getElementById('physics-modal').addEventListener('click', (e) => {
-        if (e.target.id === 'physics-modal') document.getElementById('physics-modal').classList.add('hidden');
-    });
-    document.querySelectorAll('.physics-nav-btn').forEach((btn) => {
-        btn.addEventListener('click', () => selectPhysicsTopic(btn.dataset.topic));
-    });
+    // Theory Center Modal events (3 tabs + interactive transistor animations)
+    bindTheoryModalUI();
+    document.getElementById('btn-insp-open-guide')?.addEventListener('click', () => openTheoryModal(state.currentGuideTopic));
 
     // Export Modal events
     document.getElementById('btn-open-export').addEventListener('click', openExportModal);
@@ -385,7 +376,8 @@ export function bindUI() {
 
         // Escape fecha qualquer modal aberto
         if (e.key === 'Escape') {
-            ['settings-modal', 'export-modal', 'physics-modal', 'kmap-modal'].forEach((id) => {
+            closeTheoryModal();
+            ['settings-modal', 'export-modal', 'kmap-modal'].forEach((id) => {
                 document.getElementById(id)?.classList.add('hidden');
             });
             return;
