@@ -77,7 +77,7 @@ export function applySettings({ reRender = true, applyCamera = false } = {}) {
     // Atualizar materiais 3D e fundo da cena Three.js
     const theme = getActiveTheme();
     if (typeof applyThemeMaterials === 'function') {
-        applyThemeMaterials();
+        applyThemeMaterials(isDark);
     }
     if (state.scene) {
         state.scene.background = new THREE.Color(theme.bgHex);

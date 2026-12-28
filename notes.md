@@ -36,7 +36,7 @@
  > o projeto como peça de portfólio.
 
 - ## Criar o modo RTL:
- Criar o outro modo de criação dos gates com RTL.
+ Criar o outro modo de apresentação dos gates com RTL.
 
 - ## Consumo Estático vs. Dinâmico (ao alternar RTL ↔ CMOS):
  Já que vais ter os dois modos nas definições, podes mostrar um indicador simples de corrente/potência. No modo RTL,
@@ -76,22 +76,34 @@
  Melhorar a exposição de informação no painel lateral, separando em blocos que deêm para minimizar (apenas os
  necessários de minimizar, os restantes mantém-se abertos)
 
-- ## Pesquisa / filtro rápido no Centro de Teoria:
- Com 3 abas e 13 tópicos, um campo simples de filtragem poupa cliques quando queres rever um conceito específico (como
- De Morgan, setup time ou Latch D).
+- ## Pesquisa / filtro rápido no Centro de Teoria: DONE
+ > Com 3 abas e 13 tópicos, um campo simples de filtragem poupa cliques quando queres rever um conceito específico (como
+ > De Morgan, setup time ou Latch D).
 
-- ## Validação leve na distribuição de conteúdos:
- Em theoryModal.js, garantir que cada topic.id declarado em THEORY_TABS tem correspondência em TOPIC_HTML (com um aviso
- discreto na consola se faltar algum) evita páginas vazias ao editar o ficheiro de textos.
+- ## Validação leve na distribuição de conteúdos: DONE
+ > Em theoryModal.js, garantir que cada topic.id declarado em THEORY_TABS tem correspondência em TOPIC_HTML (com um aviso
+ > discreto na consola se faltar algum) evita páginas vazias ao editar o ficheiro de textos.
 
 - ## Ligação bidirecional com o circuito ativo:
  No cartão Teoria em Tempo Real do Inspetor, poder saltar diretamente para o tópico correspondente do Centro de Teoria
  (por exemplo, abrir Portas Lógicas ao inspecionar uma NAND, ou Glitches & Hazards quando o osciloscópio deteta um pico).
 
-- ## Revisão de consistência terminológica:
- Manter a mesma convenção em todo o theoryContent.js (por exemplo, Gate vs Porta, notação de negação e unidades de
- tensão) facilita futuras traduções ou exportações.
+- ## Revisão de consistência terminológica: DONE
+ > Manter a mesma convenção em todo o theoryContent.js (por exemplo, Gate vs Porta, notação de negação e unidades de
+ > tensão) facilita futuras traduções ou exportações.
 
+- ## Aviso claro de limitação no modo RTL:
+ Como o simulador de base é orientado a lógica/CMOS, indicar no indicador de potência/HUD quando uma métrica é estimada
+ (ex.: dissipação estática na resistência de pull-up / pull-down e picos dinâmicos na comutação) evita confundir
+ estimativa didática com simulação SPICE.
+
+- ## Resumo de hazards / glitches na sessão:
+ Além do destaque no osciloscópio, um contador discreto de quantos picos ocorreram desde o último Clear ajuda a validar
+ correções no circuito.
+
+- ## Estado vazio e mensagens de erro legíveis:
+ Verificar o que acontece ao carregar um .circ inválido, sem pinos ou com sub-circuitos em falta, para que o utilizador
+ saiba sempre o que corrigir.
 
 
 # === Futura Versão 2.0: ===

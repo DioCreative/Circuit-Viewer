@@ -1,5 +1,5 @@
 import { state } from '../state.js';
-import { PHYSICS_TOPICS } from '../data/physicsTopics.js';
+import { getUITheme } from '../theme.js';
 import { getGateCMOSInfo } from '../core/gateMetadata.js';
 import { CircuitSimulator } from '../core/simulator.js';
 import { renderActiveCircuit } from '../render/renderer.js';
@@ -11,8 +11,10 @@ import { toggleInteractiveMode } from './controls.js';
 
 
 function buildGateSymbolSVG(name) {
-    const stroke = '#111827';
-    const fill = '#ffffff';
+    const isDark = state.isDarkRender || document.documentElement.getAttribute('data-theme') === 'dark';
+    const stroke = isDark ? '#e4e4e7' : '#111827';
+    const fill = isDark ? '#18181b' : '#ffffff';
+    const lblMuted = isDark ? '#a1a1aa' : '#4b5563';
     let body = '';
     if (name === 'NOT Gate') {
         body = `
@@ -20,16 +22,22 @@ function buildGateSymbolSVG(name) {
             <polygon points="36,16 36,48 68,32" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
             <circle cx="73" cy="32" r="4.5" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
             <line x1="77.5" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
-            <text x="6" y="35" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
-            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+            <text x="6" y="35" font-size="9" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">A</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">Y</text>
         `;
-    } else if (name === 'Buffer') {
+    } else if (name === 'Buffer' || name === 'Controlled Buffer') {
+        const isCtrl = name === 'Controlled Buffer';
+        const ctrlLine = isCtrl
+            ? `<line x1="54" y1="40" x2="54" y2="56" stroke="${stroke}" stroke-width="2"/>
+               <text x="60" y="57" font-size="8.5" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">EN</text>`
+            : '';
         body = `
             <line x1="12" y1="32" x2="36" y2="32" stroke="${stroke}" stroke-width="2"/>
             <polygon points="36,16 36,48 72,32" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
             <line x1="72" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
-            <text x="6" y="35" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
-            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+            ${ctrlLine}
+            <text x="6" y="35" font-size="9" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">A</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">Y</text>
         `;
     } else if (name === 'AND Gate' || name === 'NAND Gate') {
         const hasBubble = name === 'NAND Gate';
@@ -41,9 +49,9 @@ function buildGateSymbolSVG(name) {
             <path d="M34,14 L56,14 A18,18 0 0,1 56,50 L34,50 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
             ${bubble}
             <line x1="${outStart}" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
-            <text x="4" y="25" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
-            <text x="4" y="45" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">B</text>
-            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+            <text x="4" y="25" font-size="9" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">A</text>
+            <text x="4" y="45" font-size="9" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">B</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">Y</text>
         `;
     } else if (['OR Gate', 'NOR Gate', 'XOR Gate', 'XNOR Gate'].includes(name)) {
         const hasBubble = name === 'NOR Gate' || name === 'XNOR Gate';
@@ -58,9 +66,9 @@ function buildGateSymbolSVG(name) {
             <path d="M33,14 Q57,14 76,32 Q57,50 33,50 Q42,32 33,14 Z" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
             ${bubble}
             <line x1="${outStart}" y1="32" x2="104" y2="32" stroke="${stroke}" stroke-width="2"/>
-            <text x="4" y="25" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">A</text>
-            <text x="4" y="45" font-size="9" font-weight="700" fill="#4b5563" font-family="JetBrains Mono, monospace">B</text>
-            <text x="107" y="35" font-size="9" font-weight="700" fill="#111827" font-family="JetBrains Mono, monospace">Y</text>
+            <text x="4" y="25" font-size="9" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">A</text>
+            <text x="4" y="45" font-size="9" font-weight="700" fill="${lblMuted}" font-family="JetBrains Mono, monospace">B</text>
+            <text x="107" y="35" font-size="9" font-weight="700" fill="${stroke}" font-family="JetBrains Mono, monospace">Y</text>
         `;
     }
     return `<svg viewBox="0 0 120 64" class="w-full h-14">${body}</svg>`;
@@ -126,6 +134,20 @@ function buildGateVisualHTML(gateName) {
             </div>
         </div>
     `;
+}
+
+
+function formatSignalBadge(val) {
+    if (val === 'Z') {
+        return { text: 'Z (Alta Impedância)', cls: 'text-blue-600 dark:text-cyan-400' };
+    }
+    if (val === 'E') {
+        return { text: 'E (Conflito de Bus)', cls: 'text-amber-500' };
+    }
+    if (val === 1) {
+        return { text: '1 (+3.3 V)', cls: 'text-red-600' };
+    }
+    return { text: '0 (0 V / GND)', cls: 'text-gray-900' };
 }
 
 export function showInspectorFor(data, switchTab = true) {
@@ -286,7 +308,8 @@ export function showInspectorFor(data, switchTab = true) {
         titleEl.textContent = info.label;
         if (state.isInteractive && state.simulator) {
             const st = state.simulator.getGateState(data.fullId || comp.id);
-            stateEl.innerHTML = `Entradas: <strong>[${st.ins.join(', ')}]</strong> → Saída: <strong class="${st.out ? 'text-red-600' : 'text-gray-900'}">${st.out}</strong>`;
+            const outFmt = formatSignalBadge(st.out);
+            stateEl.innerHTML = `Entradas: <strong>[${st.ins.join(', ')}]</strong> → Saída: <strong class="${outFmt.cls}">${outFmt.text}</strong>`;
         } else {
             stateEl.textContent = 'Ative o Modo Interativo para simular esta porta.';
         }
@@ -336,8 +359,9 @@ export function showInspectorFor(data, switchTab = true) {
         const comp = data.comp;
         catEl.textContent = comp.isOutput ? 'Pino de Saída' : 'Pino de Entrada';
         titleEl.textContent = comp.label ? `Pino "${comp.label}"` : (comp.isOutput ? 'Saída Digital' : 'Entrada Digital');
+        const pinFmt = formatSignalBadge(data.val);
         stateEl.innerHTML = state.isInteractive
-            ? `Nível Atual: <strong class="${data.val ? 'text-red-600' : 'text-gray-900'}">${data.val} (${data.val ? '+3.3V' : '0V / GND'})</strong>`
+            ? `Nível Atual: <strong class="${pinFmt.cls}">${pinFmt.text}</strong>`
             : 'Ative o Modo Interativo para alterar ou ler o nível lógico.';
         metricsEl.innerHTML = '';
         physEl.textContent = comp.isOutput
@@ -348,8 +372,9 @@ export function showInspectorFor(data, switchTab = true) {
         state.currentGuideTopic = 'memory';
         catEl.textContent = 'Condutor Elétrico (Fio)';
         titleEl.textContent = 'Ligação de Sinal';
+        const wireFmt = formatSignalBadge(data.val);
         stateEl.innerHTML = state.isInteractive
-            ? `Potencial: <strong class="${data.val ? 'text-red-600' : 'text-gray-900'}">${data.val ? '+3.3V (Nível 1)' : '0V / GND (Nível 0)'}</strong>`
+            ? `Potencial: <strong class="${wireFmt.cls}">${wireFmt.text}</strong>`
             : 'Ative o Modo Interativo para visualizar a energia neste cabo.';
         metricsEl.innerHTML = '';
         physEl.textContent = 'Os fios metálicos (cobre/alumínio nos circuitos integrados) equipotencializam todos os terminais ligados ao mesmo nó, propagando a tensão elétrica quase instantaneamente.';
@@ -373,23 +398,4 @@ export function setSidebarTab(tab) {
         panelInsp.classList.remove('hidden');
         panelSys.classList.add('hidden');
     }
-}
-
-export function openPhysicsModal(topic = 'nmos') {
-    document.getElementById('physics-modal').classList.remove('hidden');
-    selectPhysicsTopic(topic);
-}
-
-export function selectPhysicsTopic(topic) {
-    const content = document.getElementById('physics-content');
-    content.innerHTML = PHYSICS_TOPICS[topic] || PHYSICS_TOPICS.nmos;
-    content.scrollTop = 0;
-
-    document.querySelectorAll('.physics-nav-btn').forEach((btn) => {
-        if (btn.dataset.topic === topic) {
-            btn.className = 'physics-nav-btn text-left px-3 py-2 rounded text-xs font-semibold bg-gray-900 text-white whitespace-nowrap';
-        } else {
-            btn.className = 'physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap';
-        }
-    });
 }

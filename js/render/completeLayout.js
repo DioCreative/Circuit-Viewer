@@ -221,13 +221,22 @@ export function renderCompleteView(circuit, onLayoutReady = null) {
         if (n.kind === 'gate') {
             const offs = getGateInputOffsets(n.comp).map(o => o * SCALE);
             n.inNets.forEach((_, idx) => {
-                const oz = offs[idx] !== undefined ? offs[idx] : 0;
-                ports.push({
-                    id: `${n.id}__in_${idx}`,
-                    x: 0,
-                    y: Math.round(hElk / 2 + oz * ELK_SCALE),
-                    layoutOptions: { 'elk.port.side': 'WEST' }
-                });
+                if (n.comp.name === 'Controlled Buffer' && idx === 1) {
+                    ports.push({
+                        id: `${n.id}__in_${idx}`,
+                        x: Math.round(wElk / 2),
+                        y: hElk,
+                        layoutOptions: { 'elk.port.side': 'SOUTH' }
+                    });
+                } else {
+                    const oz = offs[idx] !== undefined ? offs[idx] : 0;
+                    ports.push({
+                        id: `${n.id}__in_${idx}`,
+                        x: 0,
+                        y: Math.round(hElk / 2 + oz * ELK_SCALE),
+                        layoutOptions: { 'elk.port.side': 'WEST' }
+                    });
+                }
             });
             ports.push({
                 id: `${n.id}__out`,

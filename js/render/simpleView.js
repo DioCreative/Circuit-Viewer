@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
-import { MATS } from './materials.js';
+import { MATS, getSignalMat } from './materials.js';
+import { getGateTotalWidth, getGateControlPinLocal } from '../core/gateMetadata.js';
 import { getActiveTheme } from '../theme.js';
-import { createTextSprite, extrudeShapeXZ } from './primitives.js';
+import { createTextSprite, extrudeShapeXZ, createWireSegment } from './primitives.js';
 
 export function buildSimpleGate(comp, gateFullId = null) {
     const group = new THREE.Group();
@@ -39,9 +40,9 @@ export function buildSimpleGate(comp, gateFullId = null) {
             }
             group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), MATS.gateOutline));
         }
-    } else if (comp.name === 'NOT Gate' || comp.name === 'Buffer') {
-        const w = (comp.name === 'NOT Gate' ? s - bubbleR * 2 : s);
-        const h = w * 0.55;
+    } else if (comp.name === 'NOT Gate' || comp.name === 'Buffer' || comp.name === 'Controlled Buffer') {
+        const w = (comp.name === 'NOT Gate' ? s - bubbleR * 2 : getGateTotalWidth(comp) * SCALE);
+        const h = Math.max(0.95, w * 0.55);
         const x0 = bodyEndX - w;
         shape.moveTo(x0, -h);
         shape.lineTo(bodyEndX, 0);
@@ -77,10 +78,28 @@ export function buildSimpleGate(comp, gateFullId = null) {
         group.add(tag);
     }
 
-    const shortName = comp.name.replace(' Gate', '');
+    if (comp.name === 'Controlled Buffer') {
+        const ctrlLocal = getGateControlPinLocal(comp);
+        if (ctrlLocal) {
+            const cx = ctrlLocal.lx * SCALE;
+            const cz = ctrlLocal.ly * SCALE;
+            const gs = state.simulator ? state.simulator.getGateState(resolvedId) : { ins: [0, 0], out: 'Z' };
+            const enVal = gs.ins[1] ?? 0;
+            const stub = createWireSegment({ x: cx, z: cz > 0 ? 0.45 : -0.45 }, { x: cx, z: cz }, 0.085, getSignalMat(enVal), 0.14, 3);
+            if (stub) group.add(stub);
+            const enLbl = createTextSprite('EN', theme.textSecondary, 16, 0.42);
+            enLbl.position.set(cx + 0.45, 0.55, cz + (cz > 0 ? 0.12 : -0.12));
+            group.add(enLbl);
+        }
+    }
+
+    const shortName = comp.name === 'Controlled Buffer' ? 'BUF' : comp.name.replace(' Gate', '');
     const shortNameColor = isSwitching ? theme.textHigh : theme.textPrimary;
-    const lbl = createTextSprite(shortName, shortNameColor, 24, 0.85);
-    lbl.position.set(bodyEndX - s * 0.48, 0.55, 0);
+    const labelW = (comp.name === 'Buffer' || comp.name === 'Controlled Buffer')
+        ? getGateTotalWidth(comp) * SCALE
+        : s;
+    const lbl = createTextSprite(shortName, shortNameColor, 24, comp.name === 'Controlled Buffer' ? 0.65 : 0.85);
+    lbl.position.set(bodyEndX - labelW * 0.52, 0.55, 0);
     group.add(lbl);
 
     return group;

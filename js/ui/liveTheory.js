@@ -25,7 +25,7 @@ function getGateInputValues(comp) {
     // Tenta ler as entradas reais do simulador se disponíveis; caso contrário usa metadados do item
     if (typeof state.simulator.getGateState === 'function') {
         const gs = state.simulator.getGateState(comp.id);
-        if (gs && Array.isArray(gs.inputs)) return gs.inputs;
+        if (gs && Array.isArray(gs.ins)) return gs.ins;
     }
     if (Array.isArray(comp._lastInputs)) return comp._lastInputs;
     const count = Math.max(1, parseInt(comp.inputs, 10) || (normalizeGateType(comp.name) === 'NOT' ? 1 : 2));
@@ -175,7 +175,7 @@ export function highlightElectricalPath(hitObject, item) {
     let mode = null; // 'vdd' | 'gnd' | 'off'
     if (kind === 'gate') {
         const outVal = getGateOutputValue(item.comp, item.val);
-        mode = outVal === 1 ? 'vdd' : 'gnd';
+        mode = outVal === 1 ? 'vdd' : (outVal === 0 ? 'gnd' : 'off')
     } else if (kind === 'transistor') {
         const isPMOS = String(item.type || item.mosType || '').toUpperCase().includes('P');
         const gateVal = item.gateVal ?? item.val ?? 0;
@@ -292,16 +292,31 @@ export function renderLiveTheoryFor(item) {
         const info = getGateBooleanInfo(gateType, inCount, inVals, outVal, isInteractive);
 
         const isPullUp = outVal === 1;
+        const isHighZ  = outVal === 'Z';
+        const isErr    = outVal === 'E';
+
         const railBadge = !isInteractive
             ? `<span class="font-mono-code text-[10px] px-1.5 py-0.5 rounded border border-gray-300 text-gray-500">Ative o Modo Interativo</span>`
-            : (isPullUp
-                ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/40 text-red-500">VDD (+3.3V) ──▶ Saída (1)</span>`
-                : `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-sky-500">Saída (0) ──▶ GND (0V)</span>`
+            : (isHighZ
+                ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-500">Alta Impedância (Z · Desligado)</span>`
+                : (isErr
+                    ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-500">Conflito de Bus (E)</span>`
+                    : (isPullUp
+                        ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/40 text-red-500">VDD (+3.3 V) ──▶ Saída (1)</span>`
+                        : `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/40 text-sky-500">Saída (0) ──▶ GND (0 V)</span>`
+                    )
+                )
             );
 
         const pathText = !isInteractive
-            ? 'Ligue o Modo Interativo (tecla I) para ver em tempo real se o caminho elétrico fechado liga a saída a VDD (+3.3V) ou a GND (0V).'
-            : (isPullUp ? info.pullUpDesc : info.pullDownDesc);
+            ? 'Ligue o Modo Interativo (tecla I) para ver em tempo real se o caminho elétrico fechado liga a saída a VDD (+3.3 V) ou a GND (0 V).'
+            : (isHighZ
+                ? 'Enable (EN) está a 0: as redes Pull-Up (PMOS) e Pull-Down (NMOS) estão ambas em corte simultâneo, isolando eletricamente a saída do barramento.'
+                : (isErr
+                    ? 'Dois ou mais dispositivos estão a forçar 0 e 1 em simultâneo no mesmo fio do barramento.'
+                    : (isPullUp ? info.pullUpDesc : info.pullDownDesc)
+                )
+            );
 
         box.innerHTML = `
             <div class="flex items-center justify-between gap-2">

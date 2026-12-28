@@ -528,7 +528,10 @@ export function onCanvasClick(e) {
         const hit = gHits[0].object;
         state.selectedItem = hit.userData;
         showInspectorFor(hit.userData);
-        state.selectedHighlight = new THREE.Box3Helper(new THREE.Box3().setFromObject(hit), 0x111827);
+        renderLiveTheoryFor(hit.userData);
+        highlightElectricalPath(hit, hit.userData);
+        const hlColor = state.isDarkRender ? 0xf8fafc : 0x111827;
+        state.selectedHighlight = new THREE.Box3Helper(new THREE.Box3().setFromObject(hit), hlColor);
         state.scene.add(state.selectedHighlight);
         return;
     }

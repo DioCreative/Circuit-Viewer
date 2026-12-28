@@ -91,6 +91,11 @@ export function getGateCMOSInfo(name, inputs = 2) {
                 isGate: true, inputs: 1, pmos: 2, nmos: 2, label: 'Buffer', topic: 'gates',
                 topology: 'Dois inversores NOT em cascata (2 PMOS + 2 NMOS) para regenerar o nível lógico e aumentar a capacidade de corrente na saída.'
             };
+        case 'Controlled Buffer':
+            return {
+                isGate: true, inputs: 2, pmos: 4, nmos: 4, label: 'Tri-State Buffer', topic: 'gates',
+                topology: 'Inversor de entrada (A → ¬A), inversor de controlo (EN → ¬EN) e estágio de saída Tri-State em pilha (2 PMOS em série + 2 NMOS em série). Com EN = 0, ambas as redes entram em corte simultâneo, colocando a saída em Alta Impedância (Z).'
+            };
         case 'NAND Gate':
             return {
                 isGate: true, inputs: n, pmos: n, nmos: n, label: `NAND (${n} ent.)`, topic: 'gates',
@@ -130,7 +135,7 @@ export function getGateInputOffsets(comp) {
     if (comp.resolvedInputOffsets && comp.resolvedInputOffsets.length > 0) {
         return comp.resolvedInputOffsets;
     }
-    if (comp.name === 'NOT Gate' || comp.name === 'Buffer') return [0];
+    if (comp.name === 'NOT Gate' || comp.name === 'Buffer' || comp.name === 'Controlled Buffer') return [0];
     const n = comp.inputs || 2;
     const size = comp.size || 50;
     if (n === 2) {
@@ -154,7 +159,8 @@ export function getGateTotalWidth(comp) {
     const s = comp.size || 50;
     switch (comp.name) {
         case 'NOT Gate': return s;
-        case 'Buffer': return s;
+        case 'Buffer': return comp.attrs && comp.attrs.size ? s : 20;
+        case 'Controlled Buffer': return comp.attrs && comp.attrs.size ? s : 20;
         case 'AND Gate': return s;
         case 'NAND Gate': return s + 10;
         case 'OR Gate': return s;
@@ -163,6 +169,18 @@ export function getGateTotalWidth(comp) {
         case 'XNOR Gate': return s + 20;
         default: return 40;
     }
+}
+
+
+/**
+ * Devolve as coordenadas locais (Logisim) do pino de controlo EN num Controlled Buffer.
+ * No Logisim: control="right" (por defeito) coloca o pino em (-w/2, +10); control="left" em (-w/2, -10).
+ */
+export function getGateControlPinLocal(comp) {
+    if (!comp || comp.name !== 'Controlled Buffer') return null;
+    const w = getGateTotalWidth(comp);
+    const isLeft = comp.attrs && comp.attrs.control === 'left';
+    return { lx: -w / 2, ly: isLeft ? -10 : 10 };
 }
 
 export function localToWorldLogisim(loc, facing, lx, ly) {
@@ -223,7 +241,7 @@ export function resolveCircuitGates(circuit) {
         delete comp.resolvedTotalWidth;
 
         const baseW = getGateTotalWidth(comp);
-        if (comp.name === 'NOT Gate' || comp.name === 'Buffer') {
+        if (comp.name === 'NOT Gate' || comp.name === 'Buffer' || comp.name === 'Controlled Buffer') {
             // Verificar se existe fio ligado a -baseW ou -baseW±10 (ex: NOT size 20 vs 30)
             const candidateWs = [baseW, baseW - 10, baseW + 10].filter(w => w >= 10);
             for (const wCand of candidateWs) {
@@ -239,7 +257,7 @@ export function resolveCircuitGates(circuit) {
                 }
             }
             comp.resolvedInputOffsets = [0];
-            comp.inputs = 1;
+            comp.inputs = comp.name === 'Controlled Buffer' ? 2 : 1;
             return;
         }
 
@@ -367,10 +385,53 @@ export function resolveCircuitSubcircuits(circuits, externalLibraries = null) {
                 .filter(c => c.name === 'Pin' && c.isOutput)
                 .sort((a, b) => a.loc.y - b.loc.y || a.loc.x - b.loc.x);
 
-            // 1) PRIORIDADE MÁXIMA: Deteção automática pelos fios reais no circuito pai
+            // 1) PRIORIDADE MÁXIMA: tag <appear> explícita no XML do Logisim (quando o sub-circuito ainda não tem fios ligados)
+            if (subCirc.appear && subCirc.appear.anchor && subCirc.appear.ports.length > 0) {
+                const { anchor, ports, rect } = subCirc.appear;
+                const inPins = [];
+                const outPins = [];
+
+                ports.forEach((p) => {
+                    const lx = Math.round((p.x - anchor.x) / 10) * 10;
+                    const ly = Math.round((p.y - anchor.y) / 10) * 10;
+                    let matchedIn = null;
+                    let matchedOut = null;
+                    if (p.pinLoc) {
+                        matchedIn = subInputs.find(c => c.loc.x === p.pinLoc.x && c.loc.y === p.pinLoc.y);
+                        matchedOut = subOutputs.find(c => c.loc.x === p.pinLoc.x && c.loc.y === p.pinLoc.y);
+                    }
+                    if (matchedIn) {
+                        inPins.push({ comp: matchedIn, label: matchedIn.label || `I${inPins.length}`, localX: lx, localY: ly });
+                    } else if (matchedOut) {
+                        outPins.push({ comp: matchedOut, label: matchedOut.label || `O${outPins.length}`, localX: lx, localY: ly });
+                    }
+                });
+
+                if (inPins.length === subInputs.length && outPins.length === subOutputs.length) {
+                    const allX = [...inPins.map(p => p.localX), ...outPins.map(p => p.localX), 0];
+                    const allY = [...inPins.map(p => p.localY), ...outPins.map(p => p.localY), 0];
+                    const width = rect ? Math.max(20, rect.width) : Math.max(30, Math.max(...allX) - Math.min(...allX));
+                    const minY = rect ? (rect.y - anchor.y) : (Math.min(...allY) - 10);
+                    const maxY = rect ? (rect.y + rect.height - anchor.y) : (Math.max(...allY) + 10);
+                    comp.resolvedSubSpec = {
+                        inputs: inPins,
+                        outputs: outPins,
+                        width,
+                        height: Math.max(30, maxY - minY),
+                        minY,
+                        maxY,
+                        pinSpacing: 10
+                    };
+                    return;
+                }
+            }
+
+            // 2) Fallback: Deteção automática pelos fios reais no circuito pai
             //    Garante 100% de precisão elétrica e visual independentemente do <appear> ou versão do Logisim.
             const candidateWidths = [30, 60, 40, 50, 20, 70, 80];
             let bestMatch = null;
+
+            const maxLocalY = Math.max(subInputs.length, subOutputs.length, 2) * 20 + 25;
 
             for (const wCand of candidateWidths) {
                 const foundInY = [];
@@ -384,11 +445,10 @@ export function resolveCircuitSubcircuits(circuits, externalLibraries = null) {
                     const pA = worldToLocalLogisim(comp.loc, comp.facing, w.from);
                     const pB = worldToLocalLogisim(comp.loc, comp.facing, w.to);
                     [[pA, pB], [pB, pA]].forEach(([pt, other]) => {
-                        // Fio a chegar pela esquerda na aresta -wCand
+                        if (Math.abs(pt.ly) > maxLocalY) return; // <-- impede apanhar fios dos subcircuitos vizinhos
                         if (Math.abs(pt.lx + wCand) <= 2 && other.lx < pt.lx - 1 && Math.abs(other.ly - pt.ly) <= 2) {
                             addUnique(foundInY, pt.ly);
                         }
-                        // Fio a sair pela direita na aresta 0
                         if (Math.abs(pt.lx) <= 2 && other.lx > pt.lx + 1 && Math.abs(other.ly - pt.ly) <= 2) {
                             addUnique(foundOutY, pt.ly);
                         }
@@ -440,47 +500,6 @@ export function resolveCircuitSubcircuits(circuits, externalLibraries = null) {
                     pinSpacing
                 };
                 return;
-            }
-
-            // 2) Fallback: tag <appear> explícita no XML do Logisim (quando o sub-circuito ainda não tem fios ligados)
-            if (subCirc.appear && subCirc.appear.anchor && subCirc.appear.ports.length > 0) {
-                const { anchor, ports, rect } = subCirc.appear;
-                const inPins = [];
-                const outPins = [];
-
-                ports.forEach((p) => {
-                    const lx = Math.round((p.x - anchor.x) / 10) * 10;
-                    const ly = Math.round((p.y - anchor.y) / 10) * 10;
-                    let matchedIn = null;
-                    let matchedOut = null;
-                    if (p.pinLoc) {
-                        matchedIn = subInputs.find(c => c.loc.x === p.pinLoc.x && c.loc.y === p.pinLoc.y);
-                        matchedOut = subOutputs.find(c => c.loc.x === p.pinLoc.x && c.loc.y === p.pinLoc.y);
-                    }
-                    if (matchedIn) {
-                        inPins.push({ comp: matchedIn, label: matchedIn.label || `I${inPins.length}`, localX: lx, localY: ly });
-                    } else if (matchedOut) {
-                        outPins.push({ comp: matchedOut, label: matchedOut.label || `O${outPins.length}`, localX: lx, localY: ly });
-                    }
-                });
-
-                if (inPins.length === subInputs.length && outPins.length === subOutputs.length) {
-                    const allX = [...inPins.map(p => p.localX), ...outPins.map(p => p.localX), 0];
-                    const allY = [...inPins.map(p => p.localY), ...outPins.map(p => p.localY), 0];
-                    const width = rect ? Math.max(20, rect.width) : Math.max(30, Math.max(...allX) - Math.min(...allX));
-                    const minY = rect ? (rect.y - anchor.y) : (Math.min(...allY) - 10);
-                    const maxY = rect ? (rect.y + rect.height - anchor.y) : (Math.max(...allY) + 10);
-                    comp.resolvedSubSpec = {
-                        inputs: inPins,
-                        outputs: outPins,
-                        width,
-                        height: Math.max(30, maxY - minY),
-                        minY,
-                        maxY,
-                        pinSpacing: 10
-                    };
-                    return;
-                }
             }
 
             // 3) Fallback padrão DIP Logisim 2.7.1

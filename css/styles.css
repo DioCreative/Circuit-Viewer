@@ -273,3 +273,33 @@ body {
 [data-theme="dark"] .border-gray-900 {
     border-color: #f1f1f1 !important;
 }
+
+/* Hover legível na barra lateral do Centro de Teoria em Modo Escuro */
+[data-theme="dark"] #theory-modal button:hover:not(.active-topic) {
+    background-color: #27272a !important;
+    color: #f4f4f5 !important;
+}
+
+/* Mantém o item selecionado com alto contraste (fundo claro + texto escuro) */
+[data-theme="dark"] #theory-modal button.bg-gray-900,
+[data-theme="dark"] #theory-modal button[aria-current="page"] {
+    background-color: #f4f4f5 !important;
+    color: #09090b !important;
+}
+
+/* Adapta automaticamente o SVG do Símbolo da Porta no Modo Escuro */
+[data-theme="dark"] #inspector-symbol-svg path,
+[data-theme="dark"] #inspector-symbol-svg line,
+[data-theme="dark"] #inspector-symbol-svg circle,
+[data-theme="dark"] #inspector-symbol-svg polyline {
+    stroke: #e4e4e7 !important;
+}
+
+[data-theme="dark"] #inspector-symbol-svg path[fill="#ffffff"],
+[data-theme="dark"] #inspector-symbol-svg circle[fill="#ffffff"] {
+    fill: #18181b !important;
+}
+
+[data-theme="dark"] #inspector-symbol-svg text {
+    fill: #d4d4d8 !important;
+}

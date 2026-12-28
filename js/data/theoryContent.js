@@ -13,6 +13,7 @@
  * Como adicionar uma nova página ao Centro de Teoria:
  *  1. Adiciona { id: 'minha_pagina', title: '4. Novo Tópico' } numa aba de THEORY_TABS.
  *  2. Adiciona a chave minha_pagina: `...HTML...` em TOPIC_HTML.
+ * Convenções: terminal físico = Gate | elemento lógico = porta lógica | tensões = 0 V / +3.3 V | negação = sobretraço em expressões booleanas.
  * ============================================================================
  */
 
@@ -64,10 +65,10 @@ export const TOPIC_HTML = {
         <div id="transistor-anim-mount"></div>
 
         <h4 class="text-xs font-bold text-gray-900 pt-1">Física do Efeito de Campo</h4>
-        <p>Entre a Porta (metal ou polissilício) e o substrato existe uma fina camada isolante de <strong>dióxido de silício (SiO₂)</strong> — representada pelo espaço vazio no símbolo esquemático. Por isso, não passa corrente contínua para dentro da Porta; o controlo é puramente elétrico (campo elétrico).</p>
+        <p>Entre a Gate (metal ou polissilício) e o substrato existe uma fina camada isolante de <strong>dióxido de silício (SiO₂)</strong> — representada pelo espaço vazio no símbolo esquemático. Por isso, não passa corrente contínua para dentro da Gate; o controlo é puramente elétrico (campo elétrico).</p>
         <ul class="list-disc pl-5 space-y-1.5">
-            <li><strong>Estado de Corte (OFF, Porta = 0V):</strong> Sem tensão positiva na Porta, as junções N+/P bloqueiam a passagem de corrente entre Fonte e Dreno. O canal não existe.</li>
-            <li><strong>Estado de Condução (ON, Porta = +3.3V):</strong> Quando a tensão Porta-Fonte supera a tensão de limiar (<code>VGS &gt; Vth</code>), o campo elétrico repele as lacunas positivas do substrato e atrai eletrões livres para debaixo do óxido, formando uma <strong>camada de inversão (canal N)</strong> que liga eletricamente a Fonte ao Dreno.</li>
+            <li><strong>Estado de Corte (OFF, Gate = 0 V):</strong> Sem tensão positiva na Gate, as junções N+/P bloqueiam a passagem de corrente entre Fonte e Dreno. O canal não existe.</li>
+            <li><strong>Estado de Condução (ON, Gate = +3.3 V):</strong> Quando a tensão Porta-Fonte supera a tensão de limiar (<code>VGS &gt; Vth</code>), o campo elétrico repele as lacunas positivas do substrato e atrai eletrões livres para debaixo do óxido, formando uma <strong>camada de inversão (canal N)</strong> que liga eletricamente a Fonte ao Dreno.</li>
             <li><strong>Papel na Rede Pull-Down:</strong> Os NMOS são excelentes a transmitir o nível lógico <code>0</code> (GND), sendo colocados na metade inferior das portas CMOS.</li>
         </ul>
     `,
@@ -78,12 +79,12 @@ export const TOPIC_HTML = {
 
         <div id="transistor-anim-mount"></div>
 
-        <h4 class="text-xs font-bold text-gray-900 pt-1">Porque é que o símbolo tem uma "bolha" na Porta?</h4>
-        <p>A pequena circunferência (bolha) na Porta do PMOS indica que este componente é <strong>ativo a nível baixo (0V)</strong> — ou seja, conduz exatamente ao contrário do NMOS:</p>
+        <h4 class="text-xs font-bold text-gray-900 pt-1">Porque é que o símbolo tem uma "bolha" na Gate?</h4>
+        <p>A pequena circunferência (bolha) na Gate do PMOS indica que este componente é <strong>ativo a nível baixo (0 V)</strong> — ou seja, conduz exatamente ao contrário do NMOS:</p>
         <ul class="list-disc pl-5 space-y-1.5">
-            <li><strong>Estado de Corte (OFF, Porta = +3.3V):</strong> Com a Porta ao mesmo potencial da Fonte (<code>VDD = +3.3V</code>), não há campo elétrico atrativo e o canal permanece fechado.</li>
-            <li><strong>Estado de Condução (ON, Porta = 0V):</strong> Quando a Porta desce para 0V, o campo elétrico repele os eletrões do poço N e atrai <strong>lacunas positivas (h⁺)</strong> para debaixo do óxido, formando o <strong>canal P</strong>.</li>
-            <li><strong>Papel na Rede Pull-Up:</strong> Os PMOS transmitem com perfeição o nível lógico <code>1</code> (VDD +3.3V), ocupando sempre a metade superior das portas CMOS.</li>
+            <li><strong>Estado de Corte (OFF, Gate = +3.3 V):</strong> Com a Porta ao mesmo potencial da Fonte (<code>VDD = +3.3 V</code>), não há campo elétrico atrativo e o canal permanece fechado.</li>
+            <li><strong>Estado de Condução (ON, Gate = 0 V):</strong> Quando a Porta desce para 0 V, o campo elétrico repele os eletrões do poço N e atrai <strong>lacunas positivas (h⁺)</strong> para debaixo do óxido, formando o <strong>canal P</strong>.</li>
+            <li><strong>Papel na Rede Pull-Up:</strong> Os PMOS transmitem com perfeição o nível lógico <code>1</code> (VDD +3.3 V), ocupando sempre a metade superior das portas CMOS.</li>
         </ul>
     `,
 
@@ -93,11 +94,11 @@ export const TOPIC_HTML = {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-2">
             <div class="border border-gray-200 rounded p-3 bg-gray-50 space-y-1">
                 <div class="font-semibold text-gray-900">Rede Pull-Up (PMOS)</div>
-                <p class="text-[11px] text-gray-600">Liga a saída a <strong>VDD (+3.3V)</strong> quando a função lógica exige saída <code>1</code>. Em portas NAND ficam em paralelo; em portas NOR ficam em série.</p>
+                <p class="text-[11px] text-gray-600">Liga a saída a <strong>VDD (+3.3 V)</strong> quando a função lógica exige saída <code>1</code>. Em portas NAND ficam em paralelo; em portas NOR ficam em série.</p>
             </div>
             <div class="border border-gray-200 rounded p-3 bg-gray-50 space-y-1">
                 <div class="font-semibold text-gray-900">Rede Pull-Down (NMOS)</div>
-                <p class="text-[11px] text-gray-600">Liga a saída a <strong>GND (0V)</strong> quando a função lógica exige saída <code>0</code>. Tem sempre a topologia dual da rede Pull-Up (série ↔ paralelo).</p>
+                <p class="text-[11px] text-gray-600">Liga a saída a <strong>GND (0 V)</strong> quando a função lógica exige saída <code>0</code>. Tem sempre a topologia dual da rede Pull-Up (série ↔ paralelo).</p>
             </div>
         </div>
         <p>Como em estado estacionário <strong>apenas uma das duas redes está a conduzir</strong>, nunca existe um caminho direto de curto-circuito entre VDD e GND. O consumo de energia em repouso é praticamente zero.</p>
@@ -130,8 +131,8 @@ export const TOPIC_HTML = {
 
     memory: `
         <h3 class="text-base font-bold text-gray-900">5. Tensão Digital e Memória (Latch D)</h3>
-        <p>Nos circuitos digitais, os bits <code>0</code> e <code>1</code> correspondem a níveis físicos de tensão: <strong>0V (GND)</strong> para <code>0</code> e <strong>+3.3V (VDD)</strong> para <code>1</code>.</p>
-        <p>Um <strong>Latch D</strong> guarda 1 bit de memória através de <strong>realimentação cruzada</strong> entre duas portas <code>NAND</code>: a saída <code>Q</code> alimenta a entrada da porta de <code>Q'</code> e vice-versa.</p>
+        <p>Nos circuitos digitais, os bits <code>0</code> e <code>1</code> correspondem a níveis físicos de tensão: <strong>0 V (GND)</strong> para <code>0</code> e <strong>+3.3 V (VDD)</strong> para <code>1</code>.</p>
+        <p>Um <strong>Latch D</strong> guarda 1 bit de memória através de <strong>realimentação cruzada</strong> entre duas portas <code>NAND</code>: a saída <code>Q</code> alimenta a entrada da porta de <code><span class="inline-block border-t border-current leading-none pt-[1px]">Q</span></code> e vice-versa.</p>
         <ul class="list-disc pl-5 space-y-1.5">
             <li><strong>Escrita (<code>W = 1</code>):</strong> O Latch fica "transparente" — o valor presente em <code>D</code> passa imediatamente para a saída <code>Q</code>.</li>
             <li><strong>Retenção / Memória (<code>W = 0</code>):</strong> As portas de entrada ficam bloqueadas e o par cruzado mantém preso o último valor de <code>Q</code> (<code>Q_old</code>) enquanto houver alimentação elétrica.</li>
@@ -223,8 +224,8 @@ export const TOPIC_HTML = {
         <h3 class="text-base font-bold text-gray-900">1. Glitches &amp; Hazards (Pulsos Falsos)</h3>
         <p>Um <strong>Glitch</strong> é um pulso momentâneo indesejado na saída de um circuito combinatório quando as entradas mudam. Ocorre porque o mesmo sinal viaja por <strong>caminhos com atrasos diferentes</strong> (profundidades lógicas distintas).</p>
         <ul class="list-disc pl-5 space-y-1.5">
-            <li><strong>Static-0 Hazard (<code>0 → 1 → 0</code>):</strong> A saída devia manter-se sempre a <code>0</code> (ex.: <code>A · Ā</code>), mas enquanto o inversor <code>NOT</code> ainda não atualizou, a porta <code>AND</code> recebe momentaneamente <code>(1, 1)</code> e gera um pico falso a <code>1</code>.</li>
-            <li><strong>Static-1 Hazard (<code>1 → 0 → 1</code>):</strong> A saída devia ficar fixa a <code>1</code> (ex.: <code>A + Ā</code>), mas desce brevemente a <code>0</code>.</li>
+            <li><strong>Static-0 Hazard (<code>0 → 1 → 0</code>):</strong> A saída devia manter-se sempre a <code>0</code> (ex.: <code>A · <span class="inline-block border-t border-current leading-none pt-[1px]">A</span></code>), mas enquanto o inversor <code>NOT</code> ainda não atualizou, a porta <code>AND</code> recebe momentaneamente <code>(1, 1)</code> e gera um pico falso a <code>1</code>.</li>
+            <li><strong>Static-1 Hazard (<code>1 → 0 → 1</code>):</strong> A saída devia ficar fixa a <code>1</code> (ex.: <code>A + <span class="inline-block border-t border-current leading-none pt-[1px]">A</span></code>), mas desce brevemente a <code>0</code>.</li>
             <li><strong>Como eliminar no K-Map:</strong> Adicionando um <strong>termo redundante (consenso)</strong> que cubra a fronteira entre dois grupos adjacentes no Mapa de Karnaugh.</li>
         </ul>
         <p class="text-[11px] text-gray-500">Na aplicação, ativa a <strong>Câmara Lenta (S)</strong> e observa o Osciloscópio: qualquer glitch é detetado e assinalado automaticamente a <strong>amarelo com ⚡</strong>.</p>
@@ -251,7 +252,7 @@ export const TOPIC_HTML = {
             <div>P_total = P_dinâmica + P_estática (correntes de fuga)</div>
         </div>
         <ul class="list-disc pl-5 space-y-1.5">
-            <li><strong>Tensão ao quadrado (<code>V²</code>):</strong> Reduzir a tensão de alimentação de 5V para 3.3V ou 1.0V reduz drasticamente o calor libertado.</li>
+            <li><strong>Tensão ao quadrado (<code>V²</code>):</strong> Reduzir a tensão de alimentação de 5 V para 3.3 V ou 1.0 V reduz drasticamente o calor libertado.</li>
             <li><strong>Frequência (<code>f</code>):</strong> Cada transição <code>0 → 1</code> carrega as capacitâncias das <em>Gates</em>; duplicar a frequência duplica o consumo dinâmico.</li>
             <li><strong>Fator de atividade (<code>α</code>):</strong> Transístores que não comutam quase não consomem energia — é por isso que desligar o Clock de blocos inativos (<em>Clock Gating</em>) poupa bateria.</li>
         </ul>
@@ -264,54 +265,54 @@ export const TOPIC_HTML = {
 export const TRANSISTOR_ANIM_STAGES = {
     nmos: [
         {
-            short: '1. Corte (0V)',
-            gateLabel: 'Gate = 0V (OFF)',
-            title: 'Passo 1 · Estado de Corte (VGS = 0V)',
+            short: '1. Corte (0 V)',
+            gateLabel: 'Gate = 0 V (OFF)',
+            title: 'Passo 1 · Estado de Corte (VGS = 0 V)',
             desc: 'Sem tensão positiva na Gate, as lacunas positivas (+) preenchem o substrato Tipo-P. Os eletrões livres (e⁻) ficam confinados nas ilhas N+ da Fonte e do Dreno — não há passagem de corrente.'
         },
         {
             short: '2. Campo Elétrico',
-            gateLabel: 'Gate = +3.3V',
+            gateLabel: 'Gate = +3.3 V',
             title: 'Passo 2 · Campo Elétrico através do Óxido (SiO₂)',
-            desc: 'Ao aplicar +3.3V na Gate, cria-se um campo elétrico vertical através da camada isolante de SiO₂. Este campo repele as lacunas (+) para o fundo do substrato, criando uma zona de depleção.'
+            desc: 'Ao aplicar +3.3 V na Gate, cria-se um campo elétrico vertical através da camada isolante de SiO₂. Este campo repele as lacunas (+) para o fundo do substrato, criando uma zona de depleção.'
         },
         {
             short: '3. Canal N',
-            gateLabel: 'Gate = +3.3V (VGS > Vth)',
+            gateLabel: 'Gate = +3.3 V (VGS > Vth)',
             title: 'Passo 3 · Formação da Camada de Inversão (Canal N)',
             desc: 'Quando a tensão supera o limiar (Vth), eletrões livres (e⁻) são atraídos para a superfície logo abaixo do óxido, formando uma ponte condutora contínua — o Canal N.'
         },
         {
             short: '4. Condução (ON)',
-            gateLabel: 'Gate = +3.3V (ON)',
+            gateLabel: 'Gate = +3.3 V (ON)',
             title: 'Passo 4 · Condução Ativa (Fluxo de Eletrões e⁻)',
-            desc: 'Com o Canal N formado, os eletrões (e⁻) fluem da Fonte (GND) para o Dreno (Saída Y), ligando eletricamente a saída à massa 0V (nível lógico 0).'
+            desc: 'Com o Canal N formado, os eletrões (e⁻) fluem da Fonte (GND) para o Dreno (Saída Y), ligando eletricamente a saída à massa 0 V (nível lógico 0).'
         }
     ],
     pmos: [
         {
-            short: '1. Corte (+3.3V)',
-            gateLabel: 'Gate = +3.3V (OFF)',
-            title: 'Passo 1 · Estado de Corte (Gate = +3.3V)',
-            desc: 'Com a Gate ligada a +3.3V (mesmo potencial da Fonte em VDD), não existe campo elétrico atrativo. Os eletrões (e⁻) do poço Tipo-N isolam as regiões P+ — o transístor está aberto (corte).'
+            short: '1. Corte (+3.3 V)',
+            gateLabel: 'Gate = +3.3 V (OFF)',
+            title: 'Passo 1 · Estado de Corte (Gate = +3.3 V)',
+            desc: 'Com a Gate ligada a +3.3 V (mesmo potencial da Fonte em VDD), não existe campo elétrico atrativo. Os eletrões (e⁻) do poço Tipo-N isolam as regiões P+ — o transístor está aberto (corte).'
         },
         {
             short: '2. Campo Elétrico',
-            gateLabel: 'Gate = 0V',
-            title: 'Passo 2 · Aplicação de 0V na Gate (VGS < 0)',
-            desc: 'Quando a Gate desce para 0V, fica negativa em relação à Fonte (+3.3V). O campo elétrico através do óxido SiO₂ repele os eletrões (e⁻) do poço N para o fundo do substrato.'
+            gateLabel: 'Gate = 0 V',
+            title: 'Passo 2 · Aplicação de 0 V na Gate (VGS < 0)',
+            desc: 'Quando a Gate desce para 0 V, fica negativa em relação à Fonte (+3.3 V). O campo elétrico através do óxido SiO₂ repele os eletrões (e⁻) do poço N para o fundo do substrato.'
         },
         {
             short: '3. Canal P',
-            gateLabel: 'Gate = 0V (|VGS| > |Vth|)',
+            gateLabel: 'Gate = 0 V (|VGS| > |Vth|)',
             title: 'Passo 3 · Formação da Camada de Inversão (Canal P)',
             desc: 'Lacunas positivas (h⁺) acumulam-se logo abaixo da camada isolante de SiO₂, criando uma ponte condutora do tipo-P (Canal P) entre a Fonte (VDD) e o Dreno.'
         },
         {
             short: '4. Condução (ON)',
-            gateLabel: 'Gate = 0V (ON)',
+            gateLabel: 'Gate = 0 V (ON)',
             title: 'Passo 4 · Condução Ativa (Fluxo de Lacunas h⁺)',
-            desc: 'Com o Canal P aberto, as lacunas (h⁺) fluem da Fonte (+3.3V / VDD) para o Dreno (Saída Y), elevando a saída para +3.3V (nível lógico 1).'
+            desc: 'Com o Canal P aberto, as lacunas (h⁺) fluem da Fonte (+3.3 V / VDD) para o Dreno (Saída Y), elevando a saída para +3.3 V (nível lógico 1).'
         }
     ]
 };
@@ -322,52 +323,52 @@ export const TRANSISTOR_ANIM_STAGES = {
 export const LIVE_THEORY_TEXTS = {
     gates: {
         NOT: {
-            pullUp: 'Entrada A = 0 liga o PMOS superior, fechando o caminho direto de VDD (+3.3V) até à saída Y.',
-            pullDown: 'Entrada A = 1 liga o NMOS inferior, fechando o caminho da saída Y até à massa GND (0V).'
+            pullUp: 'Entrada A = 0 liga o PMOS superior, fechando o caminho direto de VDD (+3.3 V) até à saída Y.',
+            pullDown: 'Entrada A = 1 liga o NMOS inferior, fechando o caminho da saída Y até à massa GND (0 V).'
         },
         BUFFER: {
-            pullUp: 'Dois inversores em cascata: o 2.º estágio fecha o PMOS de VDD (+3.3V) até Y.',
-            pullDown: 'Dois inversores em cascata: o 2.º estágio fecha o NMOS de Y até GND (0V).'
+            pullUp: 'Dois inversores em cascata: o 2.º estágio fecha o PMOS de VDD (+3.3 V) até Y.',
+            pullDown: 'Dois inversores em cascata: o 2.º estágio fecha o NMOS de Y até GND (0 V).'
         },
         NAND: {
-            pullUp: 'Pelo menos uma entrada está a 0: um ou mais PMOS em paralelo conduzem, ligando VDD (+3.3V) à saída Y.',
-            pullDown: 'Todas as entradas estão a 1: todos os NMOS em série conduzem em simultâneo, drenando a saída Y para GND (0V).'
+            pullUp: 'Pelo menos uma entrada está a 0: um ou mais PMOS em paralelo conduzem, ligando VDD (+3.3 V) à saída Y.',
+            pullDown: 'Todas as entradas estão a 1: todos os NMOS em série conduzem em simultâneo, drenando a saída Y para GND (0 V).'
         },
         AND: {
-            pullUp: 'Estágio NAND desce a 0 (NMOS em série ON) e o Inversor final fecha o PMOS, ligando VDD (+3.3V) até Y.',
-            pullDown: 'Estágio NAND fica a 1 (PMOS em paralelo ON) e o Inversor final fecha o NMOS, ligando Y até GND (0V).'
+            pullUp: 'Estágio NAND desce a 0 (NMOS em série ON) e o Inversor final fecha o PMOS, ligando VDD (+3.3 V) até Y.',
+            pullDown: 'Estágio NAND fica a 1 (PMOS em paralelo ON) e o Inversor final fecha o NMOS, ligando Y até GND (0 V).'
         },
         NOR: {
-            pullUp: 'Todas as entradas estão a 0: todos os PMOS em série conduzem, ligando VDD (+3.3V) até à saída Y.',
-            pullDown: 'Pelo menos uma entrada está a 1: um ou mais NMOS em paralelo conduzem, drenando Y para GND (0V).'
+            pullUp: 'Todas as entradas estão a 0: todos os PMOS em série conduzem, ligando VDD (+3.3 V) até à saída Y.',
+            pullDown: 'Pelo menos uma entrada está a 1: um ou mais NMOS em paralelo conduzem, drenando Y para GND (0 V).'
         },
         OR: {
-            pullUp: 'Estágio NOR desce a 0 (NMOS em paralelo ON) e o Inversor final fecha o PMOS, ligando VDD (+3.3V) até Y.',
-            pullDown: 'Estágio NOR fica a 1 (PMOS em série ON) e o Inversor final fecha o NMOS, ligando Y até GND (0V).'
+            pullUp: 'Estágio NOR desce a 0 (NMOS em paralelo ON) e o Inversor final fecha o PMOS, ligando VDD (+3.3 V) até Y.',
+            pullDown: 'Estágio NOR fica a 1 (PMOS em série ON) e o Inversor final fecha o NMOS, ligando Y até GND (0 V).'
         },
         XOR: {
-            pullUp: 'Entradas com paridade ímpar de 1s: a rede Pull-Up (PMOS) fecha o caminho de VDD (+3.3V) até Y.',
-            pullDown: 'Entradas com paridade par de 1s: a rede Pull-Down (NMOS) fecha o caminho de Y até GND (0V).'
+            pullUp: 'Entradas com paridade ímpar de 1s: a rede Pull-Up (PMOS) fecha o caminho de VDD (+3.3 V) até Y.',
+            pullDown: 'Entradas com paridade par de 1s: a rede Pull-Down (NMOS) fecha o caminho de Y até GND (0 V).'
         },
         XNOR: {
-            pullUp: 'Entradas com paridade par: a rede Pull-Up (PMOS) fecha o caminho de VDD (+3.3V) até Y.',
-            pullDown: 'Entradas com paridade ímpar: a rede Pull-Down (NMOS) fecha o caminho de Y até GND (0V).'
+            pullUp: 'Entradas com paridade par: a rede Pull-Up (PMOS) fecha o caminho de VDD (+3.3 V) até Y.',
+            pullDown: 'Entradas com paridade ímpar: a rede Pull-Down (NMOS) fecha o caminho de Y até GND (0 V).'
         },
         DEFAULT: {
-            pullUp: 'Rede Pull-Up (PMOS) ativa: caminho fechado de VDD (+3.3V) até à saída.',
-            pullDown: 'Rede Pull-Down (NMOS) ativa: caminho fechado da saída até GND (0V).'
+            pullUp: 'Rede Pull-Up (PMOS) ativa: caminho fechado de VDD (+3.3 V) até à saída.',
+            pullDown: 'Rede Pull-Down (NMOS) ativa: caminho fechado da saída até GND (0 V).'
         }
     },
     transistors: {
         pmos: {
-            static: 'Este PMOS pertence à rede Pull-Up (ligada a VDD). Conduz quando a Gate recebe 0 (0V).',
-            on: 'A Gate está a 0V (LOW): formou-se um canal P condutor que fecha o caminho a partir de VDD (+3.3V).',
-            off: 'A Gate está a +3.3V (HIGH): o canal P está bloqueado (corte), impedindo corrente vinda de VDD.'
+            static: 'Este PMOS pertence à rede Pull-Up (ligada a VDD). Conduz quando a Gate recebe 0 (0 V).',
+            on: 'A Gate está a 0 V (LOW): formou-se um canal P condutor que fecha o caminho a partir de VDD (+3.3 V).',
+            off: 'A Gate está a +3.3 V (HIGH): o canal P está bloqueado (corte), impedindo corrente vinda de VDD.'
         },
         nmos: {
-            static: 'Este NMOS pertence à rede Pull-Down (ligada a GND). Conduz quando a Gate recebe 1 (+3.3V).',
-            on: 'A Gate está a +3.3V (HIGH): formou-se um canal N condutor que fecha o caminho para GND (0V).',
-            off: 'A Gate está a 0V (LOW): o canal N está bloqueado (corte), isolando a saída da massa GND.'
+            static: 'Este NMOS pertence à rede Pull-Down (ligada a GND). Conduz quando a Gate recebe 1 (+3.3 V).',
+            on: 'A Gate está a +3.3 V (HIGH): formou-se um canal N condutor que fecha o caminho para GND (0 V).',
+            off: 'A Gate está a 0 V (LOW): o canal N está bloqueado (corte), isolando a saída da massa GND.'
         }
     }
 };

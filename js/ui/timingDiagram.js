@@ -1,5 +1,5 @@
 import { state } from '../state.js';
-import { getActiveTheme } from '../theme.js';
+import { getUITheme } from '../theme.js';
 
 const MAX_SAMPLES = 400;       // Histórico profundo para poder deslizar para trás
 const MAX_STEP = 2147483646;   // INT32_MAX - 1 (volta a 0 sem overflow visual)
@@ -202,7 +202,16 @@ export function drawTimingDiagram() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const theme = getActiveTheme();
+    const theme = getUITheme();
+    const getWaveColor = (val) => (
+        val === 'E' ? theme.timingWaveErr :
+        val === 'Z' ? theme.timingWaveHighZ :
+        (val === 1 ? theme.timingWaveHigh : theme.timingWaveLow)
+    );
+    const getWaveY = (val, yHigh, yMid, yLow) => (
+        val === 'Z' || val === 'E' ? yMid : (val === 1 ? yHigh : yLow)
+    );
+
     ctx.save();
     ctx.scale(dpr, dpr);
 
@@ -296,6 +305,7 @@ export function drawTimingDiagram() {
         const padY = Math.max(4, rowH * 0.22);
         const yHigh = yTop + padY;
         const yLow = yBot - padY;
+        const yMid = (yHigh + yLow) / 2;
         const chGlitches = ch.isOutput ? glitchMap.get(ch.id) : null;
 
         if (idx > 0) {
@@ -323,10 +333,10 @@ export function drawTimingDiagram() {
 
         const maxDrawIdx = Math.min(samples.length - 1, lastVisibleIdx);
         for (let i = firstVisibleIdx; i <= maxDrawIdx; i++) {
-            const v = samples[i].values.get(ch.id) || 0;
+            const v = samples[i].values.get(ch.id) ?? 0;
             const x0 = labelColW + i * STEP_W - scrollX;
             const x1 = x0 + STEP_W;
-            const y = v ? yHigh : yLow;
+            const y = getWaveY(v, yHigh, yMid, yLow);
             const isGlitch = !!(chGlitches && chGlitches.has(i));
             const prevIsGlitch = !!(chGlitches && chGlitches.has(i - 1));
 
@@ -336,9 +346,9 @@ export function drawTimingDiagram() {
             }
 
             if (i > 0) {
-                const prevV = samples[i - 1].values.get(ch.id) || 0;
+                const prevV = samples[i - 1].values.get(ch.id) ?? 0;
                 if (prevV !== v) {
-                    const prevY = prevV ? yHigh : yLow;
+                    const prevY = getWaveY(prevV, yHigh, yMid, yLow);
                     ctx.strokeStyle = (isGlitch || prevIsGlitch) ? theme.timingGlitch : theme.timingWaveLow;
                     ctx.lineWidth = (isGlitch || prevIsGlitch) ? 2.2 : 1.5;
                     ctx.beginPath();
@@ -348,10 +358,8 @@ export function drawTimingDiagram() {
                 }
             }
 
-            ctx.strokeStyle = isGlitch
-                ? theme.timingGlitch
-                : (v ? theme.timingWaveHigh : theme.timingWaveLow);
-            ctx.lineWidth = isGlitch ? 2.6 : (v ? 2.0 : 1.5);
+            ctx.strokeStyle = isGlitch ? theme.timingGlitch : getWaveColor(v);
+            ctx.lineWidth = isGlitch ? 2.6 : (v === 1 || v === 'E' ? 2.0 : 1.5);
             ctx.beginPath();
             ctx.moveTo(x0, y);
             ctx.lineTo(x1, y);
@@ -417,7 +425,7 @@ export function drawTimingDiagram() {
         ctx.fillText(shortLabel, 8, yTop + rowH / 2);
 
         ctx.textAlign = 'right';
-        ctx.fillStyle = currVal ? theme.timingWaveHigh : theme.timingMuted;
+        ctx.fillStyle = currVal === 0 ? theme.timingMuted : getWaveColor(currVal);
         ctx.fillText(String(currVal), labelColW - 8, yTop + rowH / 2);
     });
 

@@ -58,7 +58,12 @@ export function renderTruthTable() {
         });
         row.outVals.forEach((v, idx) => {
             const td = document.createElement('td');
-            td.className = `px-1.5 py-1 font-semibold whitespace-nowrap ${v ? 'text-[#dc2626]' : 'text-gray-900'}`;
+            const valCls = v === 1
+                ? 'text-[#dc2626]'
+                : (v === 'Z'
+                    ? 'text-blue-600 dark:text-cyan-400'
+                    : (v === 'E' ? 'text-amber-500' : 'text-gray-900'));
+            td.className = `px-1.5 py-1 font-semibold whitespace-nowrap ${valCls}`;
             if (row.dependsOnState && row.dependsOnState[idx]) {
                 td.innerHTML = `${v} <span class="text-[9px] font-normal text-gray-500">(Q_old)</span>`;
             } else {

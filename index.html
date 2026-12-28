@@ -372,13 +372,21 @@
         <!-- Minimal Legend Footer -->
         <div class="px-4 py-3 border-t border-gray-200 bg-gray-50 text-[11px] space-y-1.5">
             <div class="font-semibold text-gray-700 uppercase tracking-wider text-[10px]">Legenda (Modo Interativo)</div>
-            <div class="flex items-center gap-2 text-gray-700">
-                <span class="w-5 h-0.5 bg-[#dc2626] inline-block"></span>
-                <span>Com energia (<span class="font-mono-code font-semibold text-[#dc2626]">1</span> / +3.3V)</span>
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-3.5 h-0.5 bg-red-600 dark:bg-red-500"></span>
+                <span>Com energia (<span class="text-red-600 font-semibold">1</span> / +3.3 V)</span>
             </div>
-            <div class="flex items-center gap-2 text-gray-700">
-                <span class="w-5 h-0.5 bg-[#1f2937] inline-block"></span>
-                <span>Sem energia (<span class="font-mono-code font-semibold text-gray-900">0</span> / 0V / GND)</span>
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-3.5 h-0.5 bg-slate-700 dark:bg-zinc-400"></span>
+                <span>Sem energia (<span class="font-semibold">0</span> / 0 V / GND)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-3.5 h-0.5 bg-blue-600 dark:bg-cyan-400"></span>
+                <span>Alta Impedância (<span class="text-blue-600 dark:text-cyan-400 font-semibold">Z</span> / Desligado)</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="inline-block w-3.5 h-0.5 bg-amber-500"></span>
+                <span>Conflito de Bus (<span class="text-amber-500 font-semibold">E</span> / Curto)</span>
             </div>
         </div>
     </aside>
@@ -402,25 +410,31 @@
             <!-- Category Tabs Bar -->
             <div id="theory-tabs-bar" class="flex border-b border-gray-200 bg-gray-50 overflow-x-auto shrink-0"></div>
 
-            <!-- Modal Body: Left Nav + Right Content -->
-            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
-                <nav id="physics-nav" class="w-full md:w-56 border-b md:border-b-0 md:border-r border-gray-200 bg-gray-50/70 p-2.5 flex md:flex-col gap-1 overflow-x-auto shrink-0"></nav>
-                <div id="physics-content" class="flex-1 overflow-y-auto p-5 text-xs text-gray-700 leading-relaxed space-y-4 select-text"></div>
+            <!-- Quick Search Bar -->
+            <div class="px-4 py-2 border-b border-gray-200 bg-white flex items-center gap-2 shrink-0">
+                <div class="relative flex-1">
+                    <input
+                        id="theory-search-input"
+                        type="search"
+                        placeholder="Pesquisar na teoria (ex.: De Morgan, setup time, Latch D, CMOS)..."
+                        class="w-full pl-3 pr-7 py-1.5 text-xs rounded border border-gray-300 bg-gray-50 text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-gray-600 focus:bg-white"
+                        autocomplete="off"
+                    />
+                    <button
+                        id="theory-search-clear"
+                        type="button"
+                        class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 text-xs px-1"
+                        title="Limpar pesquisa"
+                    >
+                        ✕
+                    </button>
+                </div>
+                <span id="theory-search-count" class="font-mono-code text-[10px] text-gray-500 whitespace-nowrap hidden"></span>
             </div>
-        </div>
-    </div>
 
             <!-- Modal Body: Left Nav + Right Content -->
             <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
-                <nav id="physics-nav" class="w-full md:w-56 border-b md:border-b-0 md:border-r border-gray-200 bg-gray-50/70 p-2.5 flex md:flex-col gap-1 overflow-x-auto shrink-0">
-                    <button data-topic="nmos" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-semibold bg-gray-900 text-white whitespace-nowrap">1. Transístor NMOS</button>
-                    <button data-topic="pmos" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">2. Transístor PMOS</button>
-                    <button data-topic="cmos" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">3. Tecnologia CMOS</button>
-                    <button data-topic="gates" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">4. Portas Lógicas</button>
-                    <button data-topic="memory" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">5. Tensão e Latch D</button>
-                    <button data-topic="hierarchy" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">6. Sub-circuitos</button>
-                    <button data-topic="propagation" class="physics-nav-btn text-left px-3 py-2 rounded text-xs font-medium text-gray-700 hover:bg-gray-200 whitespace-nowrap">7. Atraso &amp; Luz</button>
-                </nav>
+                <nav id="physics-nav" class="w-full md:w-56 border-b md:border-b-0 md:border-r border-gray-200 bg-gray-50/70 p-2.5 flex md:flex-col gap-1 overflow-x-auto shrink-0"></nav>
                 <div id="physics-content" class="flex-1 overflow-y-auto p-5 text-xs text-gray-700 leading-relaxed space-y-4 select-text"></div>
             </div>
         </div>

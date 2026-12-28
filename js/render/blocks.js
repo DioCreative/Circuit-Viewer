@@ -487,7 +487,12 @@ export function buildPinOrAux(comp, overrideVal = null) {
     }
 
     const valStr = state.isInteractive ? String(val) : (isOut ? '0' : '1');
-    const valSprite = createTextSprite(valStr, isHigh ? theme.textHigh : theme.textPrimary, 40, 1.05);
+    const valColor = !state.isInteractive
+        ? theme.textPrimary
+        : (val === 'Z'
+            ? (state.isDarkRender ? '#22d3ee' : '#1d4ed8')
+            : (val === 'E' ? '#f59e0b' : (isHigh ? theme.textHigh : theme.textPrimary)));
+    const valSprite = createTextSprite(valStr, valColor, 40, 1.05);
     valSprite.position.set(-0.95, 0.55, 0);
     group.add(valSprite);
 

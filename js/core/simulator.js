@@ -5,6 +5,7 @@ import {
     getGateCMOSInfo,
     getGateInputOffsets,
     getGateTotalWidth,
+    getGateControlPinLocal,
     localToWorldLogisim
 } from './gateMetadata.js';
 
@@ -81,6 +82,12 @@ export class CircuitSimulator {
                     allPoints.push(pt);
                     this.find(this.key(prefix, pt));
                 });
+                const ctrlLocal = getGateControlPinLocal(comp);
+                if (ctrlLocal) {
+                    const cPt = localToWorldLogisim(comp.loc, comp.facing, ctrlLocal.lx, ctrlLocal.ly);
+                    allPoints.push(cPt);
+                    this.find(this.key(prefix, cPt));
+                }
             } else if (isSubcircuitComp(comp)) {
                 const subCirc = getCircuitByName(comp.name, comp);
                 const spec = getSubcircuitSpec(subCirc, comp);
@@ -150,6 +157,10 @@ export class CircuitSimulator {
                 const offsets = getGateInputOffsets(comp);
                 const outKey = this.key(prefix, comp.loc);
                 const inKeys = offsets.map(off => this.key(prefix, localToWorldLogisim(comp.loc, comp.facing, -totalW, off)));
+                const ctrlLocal = getGateControlPinLocal(comp);
+                if (ctrlLocal) {
+                    inKeys.push(this.key(prefix, localToWorldLogisim(comp.loc, comp.facing, ctrlLocal.lx, ctrlLocal.ly)));
+                }
 
                 this.flatGates.push({
                     fullId,
@@ -185,8 +196,9 @@ export class CircuitSimulator {
     initDefaultInputs() {
         this.flatPins.forEach(({ comp }) => {
             if ((comp.name === 'Pin' && !comp.isOutput) || comp.name === 'Clock') {
+                const isTristate = comp.name === 'Pin' && comp.attrs?.tristate !== 'false';
                 const isLatchDefault = this.circuit.name.includes('Latch D') || this.circuit.name.includes('Registo');
-                this.inputValues.set(comp.id, isLatchDefault ? 1 : 0);
+                this.inputValues.set(comp.id, isTristate ? 'Z' : (isLatchDefault ? 1 : 0));
             } else if (comp.name === 'Constant') {
                 const val = comp.attrs.value === '0x0' || comp.attrs.value === '0' ? 0 : 1;
                 this.inputValues.set(comp.id, val);
@@ -194,9 +206,22 @@ export class CircuitSimulator {
         });
     }
 
+    nextInputValue(compId) {
+        const pinEntry = this.flatPins.find(p => p.comp.id === compId);
+        const comp = pinEntry?.comp;
+        const isTristate = comp && comp.name === 'Pin' && !comp.isOutput && comp.attrs?.tristate !== 'false';
+        const curr = this.inputValues.has(compId) ? this.inputValues.get(compId) : 0;
+
+        if (isTristate) {
+            if (curr === 0) return 1;
+            if (curr === 1) return 'Z';
+            return 0;
+        }
+        return curr === 1 ? 0 : 1;
+    }
+
     toggleInput(compId) {
-        const curr = this.inputValues.get(compId) || 0;
-        this.inputValues.set(compId, curr ? 0 : 1);
+        this.inputValues.set(compId, this.nextInputValue(compId));
         this.evaluate();
     }
 
@@ -212,12 +237,12 @@ export class CircuitSimulator {
         const nextNets = new Map();
         this.flatGates.forEach((g) => {
             if (this.gateOutputs.has(g.fullId)) {
-                nextNets.set(g.outNet, this.gateOutputs.get(g.fullId));
+                this.driveNet(nextNets, g.outNet, this.gateOutputs.get(g.fullId));
             }
         });
         this.flatPins.forEach(({ comp, net }) => {
             if ((comp.name === 'Pin' && !comp.isOutput) || comp.name === 'Clock' || comp.name === 'Constant') {
-                nextNets.set(net, this.inputValues.get(comp.id) || 0);
+                this.driveNet(nextNets, net, this.inputValues.get(comp.id) || 0);
             }
         });
         this.netValues = nextNets;
@@ -227,8 +252,7 @@ export class CircuitSimulator {
     }
 
     toggleInputStep0(compId) {
-        const curr = this.inputValues.get(compId) || 0;
-        this.inputValues.set(compId, curr ? 0 : 1);
+        this.inputValues.set(compId, this.nextInputValue(compId));
         return this.applyInputsOnly();
     }
 
@@ -276,12 +300,12 @@ export class CircuitSimulator {
         const nextNets = new Map();
         this.flatGates.forEach((g) => {
             if (this.gateOutputs.has(g.fullId)) {
-                nextNets.set(g.outNet, this.gateOutputs.get(g.fullId));
+                this.driveNet(nextNets, g.outNet, this.gateOutputs.get(g.fullId));
             }
         });
         this.flatPins.forEach(({ comp, net }) => {
             if ((comp.name === 'Pin' && !comp.isOutput) || comp.name === 'Clock' || comp.name === 'Constant') {
-                nextNets.set(net, this.inputValues.get(comp.id) || 0);
+                this.driveNet(nextNets, net, this.inputValues.get(comp.id) || 0);
             }
         });
         this.netValues = nextNets;
@@ -475,17 +499,42 @@ export class CircuitSimulator {
         return { supported: true, isSequential, inputs, outputs, rows };
     }
 
+    driveNet(netsMap, net, val) {
+        if (val === 'Z') {
+            if (!netsMap.has(net)) netsMap.set(net, 'Z');
+            return;
+        }
+        const prev = netsMap.get(net);
+        if (prev === undefined || prev === 'Z') {
+            netsMap.set(net, val);
+        } else if (prev !== val) {
+            netsMap.set(net, 'E'); // Conflito de barramento (0 e 1 ao mesmo tempo)
+        }
+    }
+
+    toLogicBit(v) {
+        return v === 1 ? 1 : 0;
+    }
+
     evalGate(name, ins) {
         if (ins.length === 0) return 0;
+        if (name === 'Controlled Buffer') {
+            const dataVal = ins[0];
+            const enVal = ins[1];
+            if (enVal !== 1) return 'Z';
+            if (dataVal === 'Z' || dataVal === 'E') return dataVal;
+            return dataVal ? 1 : 0;
+        }
+        const bits = ins.map(v => this.toLogicBit(v));
         switch (name) {
-            case 'NOT Gate':  return ins[0] ? 0 : 1;
-            case 'Buffer':    return ins[0] ? 1 : 0;
-            case 'AND Gate':  return ins.every(v => v === 1) ? 1 : 0;
-            case 'NAND Gate': return ins.every(v => v === 1) ? 0 : 1;
-            case 'OR Gate':   return ins.some(v => v === 1) ? 1 : 0;
-            case 'NOR Gate':  return ins.some(v => v === 1) ? 0 : 1;
-            case 'XOR Gate':  return (ins.reduce((a, b) => a + b, 0) % 2 === 1) ? 1 : 0;
-            case 'XNOR Gate': return (ins.reduce((a, b) => a + b, 0) % 2 === 0) ? 1 : 0;
+            case 'NOT Gate':  return bits[0] ? 0 : 1;
+            case 'Buffer':    return bits[0] ? 1 : 0;
+            case 'AND Gate':  return bits.every(v => v === 1) ? 1 : 0;
+            case 'NAND Gate': return bits.every(v => v === 1) ? 0 : 1;
+            case 'OR Gate':   return bits.some(v => v === 1) ? 1 : 0;
+            case 'NOR Gate':  return bits.some(v => v === 1) ? 0 : 1;
+            case 'XOR Gate':  return (bits.reduce((a, b) => a + b, 0) % 2 === 1) ? 1 : 0;
+            case 'XNOR Gate': return (bits.reduce((a, b) => a + b, 0) % 2 === 0) ? 1 : 0;
             default: return 0;
         }
     }
@@ -496,28 +545,35 @@ export class CircuitSimulator {
 
             this.flatPins.forEach(({ comp, net }) => {
                 if ((comp.name === 'Pin' && !comp.isOutput) || comp.name === 'Clock' || comp.name === 'Constant') {
-                    nextNets.set(net, this.inputValues.get(comp.id) || 0);
+                    this.driveNet(nextNets, net, this.inputValues.get(comp.id) || 0);
                 }
             });
 
             this.flatGates.forEach((g) => {
                 if (this.gateOutputs.has(g.fullId)) {
-                    nextNets.set(g.outNet, this.gateOutputs.get(g.fullId));
+                    this.driveNet(nextNets, g.outNet, this.gateOutputs.get(g.fullId));
                 }
             });
 
             let changed = false;
+            const resolvedNets = new Map();
+            this.flatPins.forEach(({ comp, net }) => {
+                if ((comp.name === 'Pin' && !comp.isOutput) || comp.name === 'Clock' || comp.name === 'Constant') {
+                    this.driveNet(resolvedNets, net, this.inputValues.get(comp.id) || 0);
+                }
+            });
+
             this.flatGates.forEach((g) => {
-                const ins = g.inNets.map(n => nextNets.get(n) || 0);
+                const ins = g.inNets.map(n => nextNets.has(n) ? nextNets.get(n) : 0);
                 const newOut = this.evalGate(g.comp.name, ins);
                 if (this.gateOutputs.get(g.fullId) !== newOut) {
                     this.gateOutputs.set(g.fullId, newOut);
                     changed = true;
                 }
-                nextNets.set(g.outNet, newOut);
+                this.driveNet(resolvedNets, g.outNet, newOut);
             });
 
-            this.netValues = nextNets;
+            this.netValues = resolvedNets;
             if (!changed && pass > 0) break;
         }
         this.lastChangedGates.clear();

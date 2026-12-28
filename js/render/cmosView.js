@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { state, SCALE } from '../state.js';
-import { getGateCMOSInfo, getGateInputOffsets, getGateTotalWidth } from '../core/gateMetadata.js';
+import { getGateCMOSInfo, getGateInputOffsets, getGateTotalWidth, getGateControlPinLocal } from '../core/gateMetadata.js';
 import { MATS, getSignalMat, getSignalRadius } from './materials.js';
 import { getActiveTheme } from '../theme.js';
 import { createTextSprite, createWireSegment, addPolyline } from './primitives.js';
@@ -63,7 +63,7 @@ export function getDetailedGateBoxHeight(comp, customInOffsets = null) {
     const info = getGateCMOSInfo(comp.name, comp.inputs);
     const inOffsets = customInOffsets || getGateInputOffsets(comp).map(o => o * SCALE);
     const extraLanes = Math.max(0, info.inputs - 1);
-    const isXorType = comp.name === 'XOR Gate' || comp.name === 'XNOR Gate';
+    const isXorType = comp.name === 'XOR Gate' || comp.name === 'XNOR Gate' || comp.name === 'Controlled Buffer';
     const maxAbsInZ = inOffsets.reduce((m, z) => Math.max(m, Math.abs(z)), 2.0);
     return isXorType ? 9.8 : Math.max(8.4, 7.8 + extraLanes * 0.65, maxAbsInZ * 2 + 2.0);
 }
@@ -346,6 +346,86 @@ export function buildDetailedCMOSGate(comp, gateFullId = null, detectedOffsets =
         addPolyline(group, [p2.botPin, n2.topPin], outVal);
         addPolyline(group, [{ x: p2.botPin.x, z: 0 }, { x: xRight, z: 0 }], outVal);
         addJunctionDot(group, p2.botPin.x, 0, outVal);
+    }
+    // -----------------------------------------------------------------
+    // CONTROLLED BUFFER / TRI-STATE BUFFER (8T CMOS:
+    // Inv(A) + Inv(EN) + Estágio de Saída Tri-State em pilha 2 PMOS + 2 NMOS)
+    // -----------------------------------------------------------------
+    else if (comp.name === 'Controlled Buffer') {
+        const aVal = gateState.ins[0] === 1 ? 1 : 0;
+        const enVal = gateState.ins[1] === 1 ? 1 : 0;
+        const naVal = aVal ? 0 : 1;
+        const nenVal = enVal ? 0 : 1;
+        const outVal = gateState.out;
+        const tScale = 0.44;
+
+        const colA   = xLeft + totalW * 0.24;
+        const colEn  = xLeft + totalW * 0.50;
+        const colOut = xLeft + totalW * 0.78;
+
+        // 1) Inversor de Entrada A -> ¬A
+        const pInvA = buildTransistorDia('PMOS', colA, -1.65, tScale, aVal, { comp, label: 'PMOS Inv(A)', inputName: 'A' });
+        const nInvA = buildTransistorDia('NMOS', colA,  1.65, tScale, aVal, { comp, label: 'NMOS Inv(A)', inputName: 'A' });
+        group.add(pInvA.group, nInvA.group);
+        addPolyline(group, [{ x: pInvA.topPin.x, z: zVdd }, pInvA.topPin], 1);
+        addJunctionDot(group, pInvA.topPin.x, zVdd, 1, 0.068);
+        addPolyline(group, [nInvA.botPin, { x: nInvA.botPin.x, z: zGnd }], 0);
+        addJunctionDot(group, nInvA.botPin.x, zGnd, 0, 0.068);
+        addPolyline(group, [pInvA.botPin, nInvA.topPin], naVal);
+        connectVerticalBus(group, pInvA.gatePin.x - 0.14, [{ x: xLeft, z: 0 }, pInvA.gatePin, nInvA.gatePin], aVal);
+
+        // 2) Inversor de Controlo EN -> ¬EN
+        const pInvEn = buildTransistorDia('PMOS', colEn, -1.65, tScale, enVal, { comp, label: 'PMOS Inv(EN)', inputName: 'EN' });
+        const nInvEn = buildTransistorDia('NMOS', colEn,  1.65, tScale, enVal, { comp, label: 'NMOS Inv(EN)', inputName: 'EN' });
+        group.add(pInvEn.group, nInvEn.group);
+        addPolyline(group, [{ x: pInvEn.topPin.x, z: zVdd }, pInvEn.topPin], 1);
+        addJunctionDot(group, pInvEn.topPin.x, zVdd, 1, 0.068);
+        addPolyline(group, [nInvEn.botPin, { x: nInvEn.botPin.x, z: zGnd }], 0);
+        addJunctionDot(group, nInvEn.botPin.x, zGnd, 0, 0.068);
+        addPolyline(group, [pInvEn.botPin, nInvEn.topPin], nenVal);
+
+        // Terminal EN na borda inferior (ou superior se control="left")
+        const ctrlLocal = getGateControlPinLocal(comp);
+        const enEdgeZ = (ctrlLocal && ctrlLocal.ly < 0) ? zTop : zBot;
+        const enBusX = pInvEn.gatePin.x - 0.14;
+        connectVerticalBus(group, enBusX, [{ x: cx, z: enEdgeZ }, pInvEn.gatePin, nInvEn.gatePin], enVal);
+        addPortTerminal(group, cx, enEdgeZ, enVal);
+        const theme = getActiveTheme();
+        const enLbl = createTextSprite('EN', (state.isInteractive && enVal) ? theme.textHigh : theme.textPrimary, 18, 0.50);
+        enLbl.position.set(cx + 0.45, 0.35, enEdgeZ + (enEdgeZ > 0 ? 0.35 : -0.35));
+        group.add(enLbl);
+
+        // 3) Estágio de Saída Tri-State em pilha:
+        //    PMOS(¬EN) em série com PMOS(¬A) no Pull-Up
+        //    NMOS(¬A) em série com NMOS(EN) no Pull-Down
+        const pEn = buildTransistorDia('PMOS', colOut, -2.35, tScale, nenVal, { comp, label: 'PMOS Enable (¬EN)', inputName: '¬EN' });
+        const pA  = buildTransistorDia('PMOS', colOut, -1.05, tScale, naVal,  { comp, label: 'PMOS Data (¬A)',    inputName: '¬A' });
+        const nA  = buildTransistorDia('NMOS', colOut,  1.05, tScale, naVal,  { comp, label: 'NMOS Data (¬A)',    inputName: '¬A' });
+        const nEn = buildTransistorDia('NMOS', colOut,  2.35, tScale, enVal,  { comp, label: 'NMOS Enable (EN)',  inputName: 'EN' });
+        group.add(pEn.group, pA.group, nA.group, nEn.group);
+
+        addPolyline(group, [{ x: pEn.topPin.x, z: zVdd }, pEn.topPin], 1);
+        addJunctionDot(group, pEn.topPin.x, zVdd, 1, 0.068);
+        addPolyline(group, [pEn.botPin, pA.topPin], pEn.conducts ? 1 : 'Z');
+        addPolyline(group, [pA.botPin, nA.topPin], outVal);
+        addPolyline(group, [nA.botPin, nEn.topPin], nEn.conducts ? 0 : 'Z');
+        addPolyline(group, [nEn.botPin, { x: nEn.botPin.x, z: zGnd }], 0);
+        addJunctionDot(group, nEn.botPin.x, zGnd, 0, 0.068);
+
+        // Ligar ¬A às Gates de pA e nA
+        const naBusX = pA.gatePin.x - 0.14;
+        connectVerticalBus(group, naBusX, [{ x: pInvA.botPin.x, z: 0 }, pA.gatePin, nA.gatePin], naVal);
+        addJunctionDot(group, pInvA.botPin.x, 0, naVal, 0.072);
+
+        // Ligar ¬EN à Gate de pEn e EN à Gate de nEn
+        addPolyline(group, [{ x: pInvEn.botPin.x, z: 0 }, { x: pInvEn.botPin.x + 0.14, z: 0 }, { x: pInvEn.botPin.x + 0.14, z: pEn.gatePin.z }, pEn.gatePin], nenVal);
+        addJunctionDot(group, pInvEn.botPin.x, 0, nenVal, 0.072);
+        addPolyline(group, [{ x: enBusX, z: nEn.gatePin.z }, nEn.gatePin], enVal);
+        addJunctionDot(group, enBusX, nEn.gatePin.z, enVal, 0.072);
+
+        // Saída Y (pode ser 0, 1, Z ou E)
+        addPolyline(group, [{ x: pA.botPin.x, z: 0 }, { x: xRight, z: 0 }], outVal);
+        addJunctionDot(group, pA.botPin.x, 0, outVal);
     }
     // -----------------------------------------------------------------
     // NAND GATE & AND GATE (PMOS em paralelo ligados a VDD;

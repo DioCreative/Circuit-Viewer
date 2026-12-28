@@ -19,7 +19,7 @@ export function computeStats(circuit, visited = new Set()) {
     circuit.comps.forEach((comp) => {
         if (isSubcircuitComp(comp)) {
             subcircuitCount++;
-            const subCirc = getCircuitByName(comp.name);
+            const subCirc = getCircuitByName(comp.name, comp);
             if (subCirc && !nextVisited.has(subCirc.name)) {
                 const subStats = computeStats(subCirc, nextVisited);
                 totalPMOS += subStats.totalPMOS;

@@ -115,7 +115,8 @@ export function getCircuitBounds() {
  * Devolve a largura visível (em píxeis) do painel lateral direito, ou 0 se estiver fechado.
  */
 function getRightPanelWidth() {
-    const panel = document.getElementById('details-panel')
+    const panel = document.getElementById('details-sidebar')
+        || document.getElementById('details-panel')
         || document.getElementById('sidebar')
         || document.querySelector('aside');
     if (!panel || panel.classList.contains('hidden')) return 0;
