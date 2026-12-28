@@ -5,6 +5,8 @@ import { applyThemeMaterials } from '../render/materials.js';
 import { renderActiveCircuit } from '../render/renderer.js';
 import { fitCameraToCircuit } from '../render/scene.js';
 import { drawTimingDiagram } from './timingDiagram.js';
+import { showInspectorFor } from './inspector.js';
+import { refreshLiveTheory } from './liveTheory.js';
 
 const STORAGE_KEY = 'logisim_cmos_settings_v1';
 
@@ -101,6 +103,11 @@ export function applySettings({ reRender = true, applyCamera = false } = {}) {
     }
 
     drawTimingDiagram();
+
+    if (state.selectedItem) {
+        showInspectorFor(state.selectedItem, false);
+        refreshLiveTheory();
+    }
 }
 
 export function updateSettingsModalUI() {

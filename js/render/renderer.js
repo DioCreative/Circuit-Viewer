@@ -155,9 +155,22 @@ export function renderActiveCircuit(autoFit = false) {
         };
 
         if (state.currentViewMode === 'detailed') {
+            const subComps = circuit.comps.filter(c => isSubcircuitComp(c));
+            const MIN_SUB_GAP = 1.45; // Margem mínima visível entre molduras de sub-circuitos
+
             circuit.comps.forEach((comp) => {
                 if (isSubcircuitComp(comp)) {
-                    const expanded = buildExpandedSubcircuitBlock(comp);
+                    let minVertDist = Infinity;
+                    for (const other of subComps) {
+                        if (other.id === comp.id) continue;
+                        const dx = Math.abs(other.loc.x - comp.loc.x) * SCALE;
+                        const dz = Math.abs(other.loc.y - comp.loc.y) * SCALE;
+                        if (dx < 16 && dz > 0.1 && dz < minVertDist) {
+                            minVertDist = dz;
+                        }
+                    }
+                    const maxFrameH = isFinite(minVertDist) ? Math.max(2.6, minVertDist - MIN_SUB_GAP) : null;
+                    const expanded = buildExpandedSubcircuitBlock(comp, maxFrameH);
                     expandedSubMap.set(comp.id, expanded);
                     if (expanded.localBox) {
                         const c1 = toWorldFromComp(comp, { x: expanded.localBox.minX, z: expanded.localBox.minZ });
@@ -198,7 +211,7 @@ export function renderActiveCircuit(autoFit = false) {
         const compShiftMap = new Map();
         if (state.currentViewMode === 'detailed' && expandedSubMap.size > 0) {
             circuit.comps.forEach((comp) => {
-                if (isSubcircuitComp(comp)) return;
+                if (comp.name !== 'Pin' && comp.name !== 'Clock') return;
                 const wx = comp.loc.x * SCALE;
                 const wz = comp.loc.y * SCALE;
                 let shiftX = 0;
@@ -357,9 +370,31 @@ export function renderActiveCircuit(autoFit = false) {
                     : buildSubcircuitBlock(comp);
             } else {
                 const info = getGateCMOSInfo(comp.name, comp.inputs);
-                compObj = info.isGate
-                    ? (state.currentViewMode === 'simple' ? buildSimpleGate(comp) : buildDetailedCMOSGate(comp))
-                    : buildPinOrAux(comp);
+                if (info.isGate) {
+                    if (state.currentViewMode === 'simple') {
+                        compObj = buildSimpleGate(comp);
+                    } else {
+                        compObj = buildDetailedCMOSGate(comp);
+                        const boxH = getDetailedGateBoxHeight(comp);
+                        let minVertDist = Infinity;
+                        for (const other of circuit.comps) {
+                            if (other.id === comp.id) continue;
+                            if (!getGateCMOSInfo(other.name, other.inputs).isGate) continue;
+                            const dx = Math.abs(other.loc.x - comp.loc.x) * SCALE;
+                            const dz = Math.abs(other.loc.y - comp.loc.y) * SCALE;
+                            if (dx < 6.0 && dz > 0.1 && dz < minVertDist) {
+                                minVertDist = dz;
+                            }
+                        }
+                        const maxH = isFinite(minVertDist) ? Math.max(2.4, minVertDist - 0.85) : null;
+                        if (maxH && boxH > maxH) {
+                            const zScale = maxH / boxH;
+                            compObj.scale.set(1, 1, zScale);
+                        }
+                    }
+                } else {
+                    compObj = buildPinOrAux(comp);
+                }
             }
             const sh = compShiftMap.get(comp.id) || { dx: 0, dz: 0 };
             compObj.position.set(comp.loc.x * SCALE + sh.dx, 0, comp.loc.y * SCALE + sh.dz);

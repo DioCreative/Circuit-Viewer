@@ -13,6 +13,7 @@ let dragStartClientX = 0;
 let dragStartScrollX = 0;
 let lastMaxScroll = 0;
 let interactionBound = false;
+let sessionGlitchPeakCount = 0;
 
 function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
@@ -77,15 +78,19 @@ export function updateTimingDockLayout() {
     const sidebar = document.getElementById('details-sidebar');
     if (!dock) return;
 
+    const hud = document.getElementById('live-hud');
     if (!state.isInteractive) {
         dock.classList.add('hidden');
+        if (hud) hud.style.bottom = '16px';
         return;
     }
 
     dock.classList.remove('hidden');
     const sidebarHidden = sidebar && sidebar.classList.contains('translate-x-full');
     dock.style.right = sidebarHidden ? '0px' : '320px';
-    dock.style.height = state.timingCollapsed ? '33px' : '156px';
+    const dockH = state.timingCollapsed ? 33 : 156;
+    dock.style.height = `${dockH}px`;
+    if (hud) hud.style.bottom = `${dockH + 12}px`;
 
     if (!state.timingCollapsed) {
         requestAnimationFrame(() => drawTimingDiagram());
@@ -96,6 +101,7 @@ export function recordTimingSample(reset = false) {
     if (!state.simulator) return;
     if (reset) {
         state.timingHistory = [];
+        sessionGlitchPeakCount = 0;
         scrollX = 0;
         autoFollow = true;
     }
@@ -254,6 +260,18 @@ export function drawTimingDiagram() {
     // Detetar glitches (hazards) no histórico
     const { glitchMap, totalGlitchPulses } = detectGlitches(samples, inputs, outputs);
     const glitchBadge = document.getElementById('timing-glitch-badge');
+    if (totalGlitchPulses > sessionGlitchPeakCount) {
+        sessionGlitchPeakCount = totalGlitchPulses;
+    }
+    const sessionEl = document.getElementById('timing-session-glitches');
+    if (sessionEl) {
+        if (sessionGlitchPeakCount > 0) {
+            sessionEl.textContent = `Nº Glitches: ${sessionGlitchPeakCount}`;
+            sessionEl.classList.remove('hidden');
+        } else {
+            sessionEl.classList.add('hidden');
+        }
+    }
     if (glitchBadge) {
         if (totalGlitchPulses > 0) {
             glitchBadge.textContent = totalGlitchPulses === 1

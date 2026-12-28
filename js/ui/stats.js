@@ -116,5 +116,20 @@ export function updateStatsUI(stats) {
         if (seqTag) {
             seqTag.textContent = cp.isSequential ? 'Sequencial' : 'Combinacional';
         }
+        // Atualizar HUD do canto inferior esquerdo
+        const hudDelay = document.getElementById('hud-delay');
+        const hudPower = document.getElementById('hud-power');
+        if (hudDelay) {
+            hudDelay.textContent = `${cp.estDelayPs} ps (${cp.depth}Δ)`;
+        }
+        if (hudPower) {
+            const isSwitching = state.isInteractive && state.simulator.lastChangedGates && state.simulator.lastChangedGates.size > 0;
+            if (isSwitching) {
+                const dynUw = state.simulator.lastChangedGates.size * 12;
+                hudPower.textContent = `~${dynUw} µW (comutação)`;
+            } else {
+                hudPower.textContent = '~0 µW (estático)';
+            }
+        }
     }
 }

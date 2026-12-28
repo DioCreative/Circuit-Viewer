@@ -16,6 +16,20 @@ import { exportState, updateExportModalUI, openExportModal, executeExport } from
 import { openKarnaughModal, closeKarnaughModal } from './karnaughModal.js';
 import { settings, bindSettingsUI, saveSettings } from './settings.js';
 
+export function showCircuitStatusBanner(title, msg) {
+    const banner = document.getElementById('circuit-status-banner');
+    const titleEl = document.getElementById('circuit-status-title');
+    const msgEl = document.getElementById('circuit-status-msg');
+    if (!banner || !titleEl || !msgEl) return;
+    titleEl.textContent = title;
+    msgEl.textContent = msg;
+    banner.classList.remove('hidden');
+}
+
+export function hideCircuitStatusBanner() {
+    document.getElementById('circuit-status-banner')?.classList.add('hidden');
+}
+
 export function showToast(msg) {
     const toast = document.getElementById('toast');
     toast.textContent = msg;
@@ -66,15 +80,39 @@ export function loadXMLString(xmlText, sourceName = '') {
                 }
             });
         });
+        const activeCirc = state.loadedCircuits[state.activeCircuitIndex];
+        const hasPins = activeCirc && (activeCirc.comps || []).some(c => c.name === 'Pin' || c.name === 'Clock');
+        const hasComps = activeCirc && (activeCirc.comps || []).length > 0;
+
         if (missingLibs.size > 0) {
             const listStr = Array.from(missingLibs).join(', ');
-            showToast(`Biblioteca externa em falta: "${listStr}". Seleciona ou arrasta ambos os .circ em conjunto.`);
-        } else if (sourceName) {
+            showCircuitStatusBanner(
+                'Sub-circuito de biblioteca externa em falta',
+                `Este ficheiro referencia "${listStr}". Carrega ou arrasta ambos os ficheiros .circ em conjunto para expandir todos os blocos.`
+            );
+            showToast(`Biblioteca externa em falta: "${listStr}".`);
+        } else if (!hasComps) {
+            showCircuitStatusBanner(
+                'Circuito vazio',
+                'Este circuito não contém componentes nem fios. Verifica se selecionaste o circuito principal no Logisim.'
+            );
+        } else if (!hasPins) {
+            showCircuitStatusBanner(
+                'Sem pinos de entrada ou saída',
+                'Adiciona pinos (Input/Output) no Logisim para ativar a simulação interativa, a Tabela de Verdade e o Osciloscópio.'
+            );
+        } else {
+            hideCircuitStatusBanner();
+        }
+
+        if (missingLibs.size === 0 && sourceName) {
             showToast(`Ficheiro "${sourceName}" carregado.`);
         }
     } catch (err) {
         console.error(err);
-        showToast(err.message || 'Erro ao ler o ficheiro .circ.');
+        const msg = err.message || 'O ficheiro selecionado não é um XML .circ válido do Logisim.';
+        showCircuitStatusBanner('Erro ao carregar ficheiro .circ', msg);
+        showToast(msg);
     }
 }
 
@@ -310,6 +348,8 @@ export function bindUI() {
 
     // Theory Center Modal events (3 tabs + interactive transistor animations)
     bindTheoryModalUI();
+    document.getElementById('timing-glitch-badge')?.addEventListener('click', () => openTheoryModal('glitches'));
+    document.getElementById('btn-close-status-banner')?.addEventListener('click', hideCircuitStatusBanner);
     document.getElementById('btn-insp-open-guide')?.addEventListener('click', () => openTheoryModal(state.currentGuideTopic));
 
     // Export Modal events

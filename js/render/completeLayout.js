@@ -8,6 +8,7 @@ import { createTextSprite, addPolyline } from './primitives.js';
 import { buildSimpleGate } from './simpleView.js';
 import { buildDetailedCMOSGate, getDetailedGateBoxHeight } from './cmosView.js';
 import { buildPinOrAux } from './blocks.js';
+import { showCircuitStatusBanner, hideCircuitStatusBanner } from '../ui/controls.js';
 
 const elk = new ELK();
 const ELK_SCALE = 10; // 1 unidade Three.js = 10 unidades ELK (precisão ótima para roteamento ortogonal)
@@ -39,14 +40,28 @@ function drawElkLayout(laidOutGraph, nodeMetaMap, edgesMeta, isCMOS, targetGroup
 
     const groupBounds = new Map();
 
-    // 1. Renderizar todos os nós nas posições exatas calculadas pelo ELK
-    (laidOutGraph.children || []).forEach((elkNode) => {
+    // 1. Renderizar todos os nós (incluindo grupos compostos de sub-circuitos) nas posições exatas do ELK
+    const renderNodeRecursive = (elkNode, parentX = 0, parentY = 0) => {
+        const absX = parentX + (elkNode.x || 0);
+        const absY = parentY + (elkNode.y || 0);
+
+        if (elkNode._isSubGroup) {
+            groupBounds.set(elkNode._groupLabel, {
+                minX: toThreeX(absX),
+                maxX: toThreeX(absX + elkNode.width),
+                minZ: toThreeZ(absY),
+                maxZ: toThreeZ(absY + elkNode.height)
+            });
+            (elkNode.children || []).forEach(child => renderNodeRecursive(child, absX, absY));
+            return;
+        }
+
         const meta = nodeMetaMap.get(elkNode.id);
         if (!meta) return;
 
         // No nosso motor Three.js, a origem (0,0) de portas/pinos está na aresta DIREITA centrada em Z
-        const rightX = toThreeX(elkNode.x + elkNode.width);
-        const centerZ = toThreeZ(elkNode.y + elkNode.height / 2);
+        const rightX = toThreeX(absX + elkNode.width);
+        const centerZ = toThreeZ(absY + elkNode.height / 2);
 
         let obj;
         if (meta.kind === 'gate') {
@@ -59,26 +74,9 @@ function drawElkLayout(laidOutGraph, nodeMetaMap, edgesMeta, isCMOS, targetGroup
         }
         obj.position.set(rightX, 0, centerZ);
         targetGroup.add(obj);
+    };
 
-        // Acumular caixa envolvente para molduras tracejadas de sub-circuitos
-        if (meta.groupLabel) {
-            const bPadX = 1.2, bPadZ = 1.1;
-            const minX = toThreeX(elkNode.x) - bPadX;
-            const maxX = toThreeX(elkNode.x + elkNode.width) + bPadX;
-            const minZ = toThreeZ(elkNode.y) - bPadZ;
-            const maxZ = toThreeZ(elkNode.y + elkNode.height) + bPadZ;
-
-            if (!groupBounds.has(meta.groupLabel)) {
-                groupBounds.set(meta.groupLabel, { minX, maxX, minZ, maxZ });
-            } else {
-                const b = groupBounds.get(meta.groupLabel);
-                b.minX = Math.min(b.minX, minX);
-                b.maxX = Math.max(b.maxX, maxX);
-                b.minZ = Math.min(b.minZ, minZ);
-                b.maxZ = Math.max(b.maxZ, maxZ);
-            }
-        }
-    });
+    (laidOutGraph.children || []).forEach(node => renderNodeRecursive(node, 0, 0));
 
     // 2. Desenhar molduras tracejadas por sub-circuito
     groupBounds.forEach((b, label) => {
@@ -147,6 +145,15 @@ function drawElkLayout(laidOutGraph, nodeMetaMap, edgesMeta, isCMOS, targetGroup
 export function renderCompleteView(circuit, onLayoutReady = null) {
     if (!state.simulator) return;
     const isCMOS = state.completeSubMode === 'cmos';
+
+    if (state.simulator.flatGates.length > 36) {
+        showCircuitStatusBanner(
+            'Circuito de elevada densidade na Vista Completa',
+            `Este circuito tem ${state.simulator.flatGates.length} portas expandidas. O auto-layout ortogonal fica mais legível na Vista Detalhada (CMOS) ou em módulos de 1–2 bits.`
+        );
+    } else {
+        hideCircuitStatusBanner();
+    }
 
     // 1. Preparar metadados dos nós (Entradas, Portas Expandidas, Saídas)
     const nodesMeta = [];
@@ -281,24 +288,54 @@ export function renderCompleteView(circuit, onLayoutReady = null) {
         targets: [`${e.dstId}__in_${e.pinIdx}`]
     }));
 
+    // Agrupar portas de cada sub-circuito em nós compostos do ELK para evitar sobreposições
+    const topLevelChildren = [];
+    const subGroupMap = new Map();
+    elkChildren.forEach((child) => {
+        const meta = nodeMetaMap.get(child.id);
+        if (meta && meta.groupLabel) {
+            if (!subGroupMap.has(meta.groupLabel)) {
+                const grpNode = {
+                    id: `grp_${subGroupMap.size}`,
+                    _isSubGroup: true,
+                    _groupLabel: meta.groupLabel,
+                    layoutOptions: {
+                        'elk.algorithm': 'layered',
+                        'elk.direction': 'RIGHT',
+                        'elk.padding': '[top=26,left=16,bottom=16,right=16]',
+                        'elk.spacing.nodeNode': isCMOS ? '28' : '22',
+                        'elk.layered.spacing.nodeNodeBetweenLayers': isCMOS ? '55' : '42'
+                    },
+                    children: []
+                };
+                subGroupMap.set(meta.groupLabel, grpNode);
+                topLevelChildren.push(grpNode);
+            }
+            subGroupMap.get(meta.groupLabel).children.push(child);
+        } else {
+            topLevelChildren.push(child);
+        }
+    });
+
     const elkGraph = {
         id: 'root',
         layoutOptions: {
             'elk.algorithm': 'layered',
             'elk.direction': 'RIGHT',
+            'elk.hierarchyHandling': 'INCLUDE_CHILDREN',
             'elk.edgeRouting': 'ORTHOGONAL',
             'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
             'elk.layered.layering.strategy': 'NETWORK_SIMPLEX',
             'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
-            'elk.layered.mergeEdges': 'true',
-            'elk.layered.spacing.nodeNodeBetweenLayers': isCMOS ? '75' : '60',
-            'elk.spacing.nodeNode': isCMOS ? '36' : '28',
-            'elk.spacing.edgeNode': '18',
-            'elk.spacing.edgeEdge': '14',
-            'elk.layered.spacing.edgeNodeBetweenLayers': '18',
-            'elk.layered.spacing.edgeEdgeBetweenLayers': '14'
+            'elk.layered.mergeEdges': 'false',
+            'elk.layered.spacing.nodeNodeBetweenLayers': isCMOS ? '92' : '76',
+            'elk.spacing.nodeNode': isCMOS ? '44' : '34',
+            'elk.spacing.edgeNode': '22',
+            'elk.spacing.edgeEdge': '20',
+            'elk.layered.spacing.edgeNodeBetweenLayers': '22',
+            'elk.layered.spacing.edgeEdgeBetweenLayers': '26'
         },
-        children: elkChildren,
+        children: topLevelChildren,
         edges: elkEdges
     };
 

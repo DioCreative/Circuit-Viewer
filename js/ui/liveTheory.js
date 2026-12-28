@@ -3,6 +3,7 @@ import { state } from '../state.js';
 import { getActiveTheme } from '../theme.js';
 import { LIVE_THEORY_TEXTS } from '../data/theoryContent.js';
 import { createTextSprite } from '../render/primitives.js';
+import { openTheoryModal } from './theoryModal.js';
 
 /**
  * Normaliza o nome da porta lógica para obter a expressão booleana e a explicação CMOS.
@@ -175,7 +176,7 @@ export function highlightElectricalPath(hitObject, item) {
     let mode = null; // 'vdd' | 'gnd' | 'off'
     if (kind === 'gate') {
         const outVal = getGateOutputValue(item.comp, item.val);
-        mode = outVal === 1 ? 'vdd' : (outVal === 0 ? 'gnd' : 'off')
+        mode = outVal === 1 ? 'vdd' : (outVal === 0 ? 'gnd' : 'off');
     } else if (kind === 'transistor') {
         const isPMOS = String(item.type || item.mosType || '').toUpperCase().includes('P');
         const gateVal = item.gateVal ?? item.val ?? 0;
@@ -298,7 +299,7 @@ export function renderLiveTheoryFor(item) {
         const railBadge = !isInteractive
             ? `<span class="font-mono-code text-[10px] px-1.5 py-0.5 rounded border border-gray-300 text-gray-500">Ative o Modo Interativo</span>`
             : (isHighZ
-                ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-500">Alta Impedância (Z · Desligado)</span>`
+                ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-500">Alta Impedância (Z)</span>`
                 : (isErr
                     ? `<span class="font-mono-code text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-500">Conflito de Bus (E)</span>`
                     : (isPullUp
@@ -311,7 +312,7 @@ export function renderLiveTheoryFor(item) {
         const pathText = !isInteractive
             ? 'Ligue o Modo Interativo (tecla I) para ver em tempo real se o caminho elétrico fechado liga a saída a VDD (+3.3 V) ou a GND (0 V).'
             : (isHighZ
-                ? 'Enable (EN) está a 0: as redes Pull-Up (PMOS) e Pull-Down (NMOS) estão ambas em corte simultâneo, isolando eletricamente a saída do barramento.'
+                ? 'Enable (EN) está a 0: as redes Pull-Up (PMOS) e Pull-Down (NMOS) estão em corte simultâneo, isolando a saída do barramento.'
                 : (isErr
                     ? 'Dois ou mais dispositivos estão a forçar 0 e 1 em simultâneo no mesmo fio do barramento.'
                     : (isPullUp ? info.pullUpDesc : info.pullDownDesc)
@@ -331,7 +332,11 @@ export function renderLiveTheoryFor(item) {
             <div class="text-[11px] text-gray-700 leading-relaxed">
                 <strong class="text-gray-900">Caminho Elétrico:</strong> ${pathText}
             </div>
+            <button type="button" data-open-theory="gates" class="w-full cad-btn py-1 px-2 rounded text-[11px] font-medium text-center">
+                Ver tópico: Portas Lógicas em CMOS →
+            </button>
         `;
+        box.querySelector('[data-open-theory]')?.addEventListener('click', () => openTheoryModal('gates'));
         box.classList.remove('hidden');
         return;
     }
@@ -362,7 +367,11 @@ export function renderLiveTheoryFor(item) {
                 ${isPMOS ? 'Rede Pull-Up (PMOS)' : 'Rede Pull-Down (NMOS)'} · Gate = <strong>${isInteractive ? (gateVal ? '1 (+3.3V)' : '0 (0V)') : '—'}</strong>
             </div>
             <p class="text-[11px] text-gray-700 leading-relaxed">${detailText}</p>
+            <button type="button" data-open-theory="${isPMOS ? 'pmos' : 'nmos'}" class="w-full cad-btn py-1 px-2 rounded text-[11px] font-medium text-center">
+                Ver animação física: ${isPMOS ? 'Transístor PMOS' : 'Transístor NMOS'} →
+            </button>
         `;
+        box.querySelector('[data-open-theory]')?.addEventListener('click', () => openTheoryModal(isPMOS ? 'pmos' : 'nmos'));
         box.classList.remove('hidden');
     }
 }

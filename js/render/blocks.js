@@ -97,7 +97,7 @@ export function buildSubcircuitBlock(comp) {
  * dentro de uma moldura CAD limpa, devolvendo as posições exatas dos novos terminais
  * para o renderer.js reencaminhar os cabos do circuito pai sem sobreposições.
  */
-export function buildExpandedSubcircuitBlock(comp) {
+export function buildExpandedSubcircuitBlock(comp, maxFrameH = null) {
     const group = new THREE.Group();
     const subCirc = getCircuitByName(comp.name, comp);
     const spec = getSubcircuitSpec(subCirc, comp);
@@ -144,9 +144,19 @@ export function buildExpandedSubcircuitBlock(comp) {
     const innerCz = (inMinZ + inMaxZ) / 2;
 
     // Escala confortável para o circuito menor caber limpo no lugar do chip
-    const innerScale = Math.min(0.62, Math.max(0.38, 13.0 / Math.max(innerW, 1)));
-    const padX = 1.6;
-    const padZ = 1.6;
+    // Se houver sub-circuitos vizinhos na vertical, reduz proporcionalmente para garantir margem mínima
+    let innerScale = Math.min(0.62, Math.max(0.38, 13.0 / Math.max(innerW, 1)));
+    let padX = 1.6;
+    let padZ = 1.6;
+    if (typeof maxFrameH === 'number' && maxFrameH > 2.2) {
+        const rawH = innerH * innerScale + padZ * 2;
+        if (rawH > maxFrameH) {
+            padZ = Math.max(0.55, Math.min(1.2, maxFrameH * 0.14));
+            const availInnerH = Math.max(1.2, maxFrameH - padZ * 2);
+            innerScale = Math.min(innerScale, availInnerH / Math.max(innerH, 1));
+            padX = Math.max(0.9, padX * (innerScale / 0.45));
+        }
+    }
     const frameW = innerW * innerScale + padX * 2;
     const frameH = innerH * innerScale + padZ * 2;
 
